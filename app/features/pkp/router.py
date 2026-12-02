@@ -8,6 +8,7 @@ from typing import Optional
 from app.api.deps import get_db
 from app.features.pkp.schema import (
     PkpCreate,
+    PkpUpsert,
     PkpResponse,
     PkpAggregatorResponse,
 )
@@ -19,9 +20,11 @@ router = APIRouter()
 
 
 @router.post("/data", response_model=PkpResponse)
-def create_pkp(data: PkpCreate, db: Session = Depends(get_db),
+def create_pkp(
+    data: PkpCreate,
+    db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    ):
+):
     return service.add_pkp(
         db,
         data.kode_wilayah,
@@ -46,19 +49,22 @@ def pkp_data(
 
 
 @router.get("/kode", response_model=list[PkpResponse])
-def pkp_kode(kode_wilayah: str,
-    kode: str, db: Session = Depends(get_db),
+def pkp_kode(
+    kode_wilayah: str,
+    kode: str,
+    db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     return service.get_pkp_kode(db, kode_wilayah, kode)
 
 
 @router.get("/periode", response_model=list[PkpResponse])
-def pkp_periode(kode_wilayah: str, 
-    periode: str, 
+def pkp_periode(
+    kode_wilayah: str,
+    periode: str,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    ):
+):
     return service.get_pkp_periode(db, kode_wilayah, periode)
 
 
@@ -75,16 +81,20 @@ def pkp_timeseries(
 
 
 @router.get("/indikator")
-def indikator_list(kode_wilayah: str, db: Session = Depends(get_db),
+def indikator_list(
+    kode_wilayah: str,
+    db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    ):
+):
     return service.get_indikator_list(db, kode_wilayah)
 
 
 @router.get("/latest", response_model=list[PkpResponse])
-def pkp_latest(kode_wilayah: str, db: Session = Depends(get_db),
+def pkp_latest(
+    kode_wilayah: str,
+    db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    ):
+):
     return service.get_latest(
         db,
         kode_wilayah,
@@ -92,30 +102,43 @@ def pkp_latest(kode_wilayah: str, db: Session = Depends(get_db),
 
 
 @router.get("/growth")
-def pkp_growth(kode_wilayah: str, kode: str, type: str, db: Session = Depends(get_db),
+def pkp_growth(
+    kode_wilayah: str,
+    kode: str,
+    type: str,
+    db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    ):
+):
     return service.get_growth_rate(db, kode_wilayah, kode, type)
 
 
 @router.get("/quarter")
-def pkp_quarter(kode_wilayah: str, kode: str, db: Session = Depends(get_db),
-                current_user: User = Depends(get_current_user),
-                ):
+def pkp_quarter(
+    kode_wilayah: str,
+    kode: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
     return service.get_quarter_data(db, kode_wilayah, kode)
 
 
 @router.get("/annual")
-def pkp_annual(kode_wilayah: str, kode: str, db: Session = Depends(get_db),
-               current_user: User = Depends(get_current_user),
-               ):
+def pkp_annual(
+    kode_wilayah: str,
+    kode: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
     return service.get_annual_data(db, kode_wilayah, kode)
 
 
 @router.get("/chart")
-def pkp_chart(kode_wilayah: str, kode: str, db: Session = Depends(get_db),
-              current_user: User = Depends(get_current_user),
-              ):
+def pkp_chart(
+    kode_wilayah: str,
+    kode: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
     return service.get_chart_data(db, kode_wilayah, kode)
 
 
@@ -166,3 +189,32 @@ def get_aggregated_data(
         db,
         kode_wilayah,
     )
+
+
+@router.post("/upsert", response_model=PkpResponse)
+def upsert_pkp(
+    data: PkpUpsert,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return service.upsert_pkp(
+        db,
+        data.kode_wilayah,
+        data.kode,
+        data.deskripsi,
+        data.satuan,
+        data.konversi,
+        data.periode,
+        data.nilai,
+    )
+
+
+@router.delete("/data")
+def delete_pkp(
+    kode_wilayah: str = Query(...),
+    kode: str = Query(...),
+    periode: str = Query(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return service.delete_pkp(db, kode_wilayah, kode, periode)

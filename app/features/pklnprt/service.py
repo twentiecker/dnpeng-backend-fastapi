@@ -43,8 +43,10 @@ def add_pklnprt(
         return repo.create_pklnprt(db, data)
     except IntegrityError:
         db.rollback()
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT,detail="Data dengan kombinasi kode_wilayah, kode, tahun, freq, dan period tersebut sudah ada.",
-)
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Data dengan kombinasi kode_wilayah, kode, tahun, freq, dan period tersebut sudah ada.",
+        )
 
 
 def get_pklnprt_data(
@@ -615,4 +617,61 @@ def get_aggregated_data(
 
     return {
         "data": result,
+    }
+
+
+def upsert_pklnprt(
+    db: Session,
+    kode_wilayah: str,
+    kode: str,
+    deskripsi: str,
+    satuan: str,
+    konversi: str,
+    periode: str,
+    nilai: float,
+):
+    try:
+        tahun, freq, period = parse_periode(periode)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+    data = Pklnprt(
+        kode_wilayah=kode_wilayah,
+        kode=kode,
+        deskripsi=deskripsi,
+        satuan=satuan,
+        konversi=konversi,
+        tahun=tahun,
+        freq=freq,
+        period=period,
+        nilai=nilai,
+    )
+    return repo.upsert_pklnprt(db, data)
+
+
+def delete_pklnprt(
+    db: Session,
+    kode_wilayah: str,
+    kode: str,
+    periode: str,
+):
+    try:
+        tahun, freq, period = parse_periode(periode)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+    existing = repo.get_pklnprt_unique(db, kode_wilayah, kode, tahun, freq, period)
+    if not existing:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Data PKLNPRT dengan kombinasi kode_wilayah, kode, dan periode tersebut tidak ditemukan.",
+        )
+
+    deskripsi = existing.deskripsi
+    repo.delete_pklnprt(db, existing)
+    return {
+        "message": f"Data PKLNPRT ({deskripsi}) berhasil dihapus",
+        "kode_wilayah": kode_wilayah,
+        "kode": kode,
+        "periode": periode,
     }

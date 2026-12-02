@@ -119,3 +119,53 @@ def get_latest(db: Session, kode_wilayah: str):
     )
     data = db.query(Eksim).join(sub, Eksim.id == sub.c.id).filter(sub.c.rn == 1).all()
     return data
+
+
+def get_eksim_unique(
+    db: Session,
+    kode_wilayah: str,
+    kode: str,
+    tahun: int,
+    freq: str,
+    period: int,
+):
+    return (
+        db.query(Eksim)
+        .filter(
+            Eksim.kode_wilayah == kode_wilayah,
+            Eksim.kode == kode,
+            Eksim.tahun == tahun,
+            Eksim.freq == freq,
+            Eksim.period == period,
+        )
+        .first()
+    )
+
+
+def upsert_eksim(db: Session, data: Eksim):
+    existing = get_eksim_unique(
+        db,
+        data.kode_wilayah,
+        data.kode,
+        data.tahun,
+        data.freq,
+        data.period,
+    )
+    if existing:
+        existing.deskripsi = data.deskripsi
+        existing.satuan = data.satuan
+        existing.konversi = data.konversi
+        existing.nilai = data.nilai
+        db.commit()
+        db.refresh(existing)
+        return existing
+
+    db.add(data)
+    db.commit()
+    db.refresh(data)
+    return data
+
+
+def delete_eksim(db: Session, obj: Eksim):
+    db.delete(obj)
+    db.commit()

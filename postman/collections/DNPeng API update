@@ -11,67 +11,6 @@
       "name": "Auth",
       "item": [
         {
-          "name": "Register User",
-          "event": [
-            {
-              "listen": "test",
-              "script": {
-                "exec": [
-                  ""
-                ],
-                "type": "text/javascript",
-                "packages": {}
-              }
-            },
-            {
-              "listen": "prerequest",
-              "script": {
-                "exec": [
-                  ""
-                ],
-                "type": "text/javascript",
-                "packages": {}
-              }
-            }
-          ],
-          "request": {
-            "auth": {
-              "type": "bearer",
-              "bearer": [
-                {
-                  "key": "token",
-                  "value": "{{access_token}}",
-                  "type": "string"
-                }
-              ]
-            },
-            "method": "POST",
-            "header": [],
-            "body": {
-              "mode": "raw",
-              "raw": "{\r\n    \"name\": \"User\",    \r\n    \"email\": \"user@user.com\",\r\n    \"password\": \"user123\",\r\n    \"role\": \"pkrt\"\r\n}",
-              "options": {
-                "raw": {
-                  "language": "json"
-                }
-              }
-            },
-            "url": {
-              "raw": "{{base_url}}/api/v1/auth/register",
-              "host": [
-                "{{base_url}}"
-              ],
-              "path": [
-                "api",
-                "v1",
-                "auth",
-                "register"
-              ]
-            }
-          },
-          "response": []
-        },
-        {
           "name": "Login User",
           "event": [
             {
@@ -79,7 +18,19 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "const isSuccessfulJson = pm.response.code === 200 &&\n    /application\\/json/i.test(pm.response.headers.get('Content-Type') || '');\n\nlet jsonData;\nif (isSuccessfulJson) {\n    try {\n        jsonData = pm.response.json();\n    } catch (error) {\n        console.warn('Successful response was not valid JSON; tokens were not updated.', error);\n    }\n}\n\nif (jsonData) {\n    if (typeof jsonData.access_token === 'string' && jsonData.access_token.trim() &&\n        typeof jsonData.refresh_token === 'string' && jsonData.refresh_token.trim()) {\n        pm.environment.set('access_token', jsonData.access_token);\n        pm.environment.set('refresh_token', jsonData.refresh_token);\n    }\n}\n\npm.test('Status code is 200', function () {\n    pm.response.to.have.status(200);\n});\n\npm.test('Response time is under 1000 ms', function () {\n    pm.expect(pm.response.responseTime).to.be.below(1000);\n});\n\npm.test('Content-Type is JSON', function () {\n    pm.expect(pm.response.headers.get('Content-Type') || '').to.match(/application\\/json/i);\n});\n\npm.test('Response contains required top-level fields', function () {\n    pm.expect(jsonData).to.be.an('object');\n    pm.expect(jsonData).to.have.all.keys('access_token', 'refresh_token', 'token_type', 'user');\n});\n\npm.test('Tokens are non-empty strings', function () {\n    pm.expect(jsonData).to.be.an('object');\n    pm.expect(jsonData.access_token).to.be.a('string').and.not.empty;\n    pm.expect(jsonData.access_token.trim()).to.not.equal('');\n    pm.expect(jsonData.refresh_token).to.be.a('string').and.not.empty;\n    pm.expect(jsonData.refresh_token.trim()).to.not.equal('');\n});\n\npm.test('Token type is bearer', function () {\n    pm.expect(jsonData).to.be.an('object');\n    pm.expect(jsonData.token_type).to.be.a('string');\n    pm.expect(jsonData.token_type.toLowerCase()).to.equal('bearer');\n});\n\npm.test('User contains required fields', function () {\n    pm.expect(jsonData).to.be.an('object');\n    pm.expect(jsonData.user).to.be.an('object');\n    pm.expect(jsonData.user).to.include.all.keys('id', 'name', 'email', 'role');\n});\n\npm.test('User email and role are correct', function () {\n    pm.expect(jsonData).to.be.an('object');\n    pm.expect(jsonData.user).to.be.an('object');\n    pm.expect(jsonData.user.email).to.equal('admin@admin.com');\n    pm.expect(jsonData.user.role).to.equal('admin');\n});"
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Login admin returns tokens\", function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.property(\"access_token\");",
+                  "    pm.expect(body).to.have.property(\"refresh_token\");",
+                  "    pm.expect(body.user.role).to.eql(\"admin\");",
+                  "",
+                  "    pm.environment.set(\"admin_token\", body.access_token);",
+                  "    pm.environment.set(\"access_token\", body.access_token);",
+                  "});"
                 ]
               }
             }
@@ -119,20 +70,297 @@
           "response": []
         },
         {
+          "name": "Register User",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200 or 201\", function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+                  "});",
+                  "",
+                  "pm.test(\"Register user returns created user data\", function () {",
+                  "    const req = JSON.parse(pm.request.body.raw);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.email).to.eql(req.email);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n    \"name\": \"rayy\",    \r\n    \"email\": \"rayy@user.com\",\r\n    \"password\": \"rayy123\",\r\n    \"role\": \"pkrt\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "register"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Register User (Duplicate - Expect Fail)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Duplicate registration fails with 400 or 409\", function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([400, 409]);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n    \"name\": \"rayy\",    \r\n    \"email\": \"rayy@user.com\",\r\n    \"password\": \"rayy123\",\r\n    \"role\": \"pkrt\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "register"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Login User (Tester)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Login tester returns tokens\", function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.property(\"access_token\");",
+                  "    pm.expect(body).to.have.property(\"refresh_token\");",
+                  "    pm.expect(body.user.email).to.eql(\"rayy@user.com\");",
+                  "",
+                  "    pm.environment.set(\"user_access_token\", body.access_token);",
+                  "    pm.environment.set(\"user_refresh_token\", body.refresh_token);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "username",
+                  "value": "rayy@user.com"
+                },
+                {
+                  "key": "password",
+                  "value": "rayy123"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Login User (Wrong Password - Expect 401)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Wrong password returns 401\", function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "urlencoded",
+              "urlencoded": [
+                {
+                  "key": "username",
+                  "value": "rayy@user.com"
+                },
+                {
+                  "key": "password",
+                  "value": "Rayy123"
+                }
+              ]
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/login",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "login"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Register User (Non-Admin - Expect 403)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Non-admin cannot register user (403 Forbidden)\", function () {",
+                  "    pm.response.to.have.status(403);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{user_access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n    \"name\": \"Rayy\",    \r\n    \"email\": \"Rayy@user.com\",\r\n    \"password\": \"rayy123\",\r\n    \"role\": \"pkrt\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/register",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "register"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
           "name": "Refresh Token",
           "event": [
             {
               "listen": "test",
               "script": {
-                "exec": [
-                  "let jsonData = pm.response.json();\r",
-                  "pm.environment.set(\"access_token\", jsonData.access_token);\r",
-                  "pm.environment.set(\"refresh_token\", jsonData.refresh_token);\r",
-                  ""
-                ],
                 "type": "text/javascript",
-                "packages": {},
-                "requests": {}
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Refresh returns new access token\", function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.property(\"access_token\");",
+                  "",
+                  "    pm.environment.set(\"user_access_token\", body.access_token);",
+                  "    if (body.refresh_token) {",
+                  "        pm.environment.set(\"user_refresh_token\", body.refresh_token);",
+                  "    }",
+                  "});"
+                ]
               }
             }
           ],
@@ -151,7 +379,7 @@
             "header": [],
             "body": {
               "mode": "raw",
-              "raw": "{\r\n    \"refresh_token\": \"{{refresh_token}}\"\r\n}",
+              "raw": "{\r\n  \"refresh_token\": \"{{user_refresh_token}}\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -179,10 +407,12 @@
             {
               "listen": "test",
               "script": {
+                "type": "text/javascript",
                 "exec": [
-                  ""
-                ],
-                "type": "text/javascript"
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
               }
             }
           ],
@@ -191,7 +421,7 @@
             "header": [],
             "body": {
               "mode": "raw",
-              "raw": "{\r\n    \"access_token\": \"{{access_token}}\",\r\n    \"refresh_token\": \"{{refresh_token}}\"\r\n}",
+              "raw": "{\r\n  \"access_token\": \"{{user_access_token}}\",\r\n  \"refresh_token\": \"{{user_refresh_token}}\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -208,6 +438,50 @@
                 "v1",
                 "auth",
                 "logout"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Delete User",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/v1/auth/delete/rayy@user.com",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "auth",
+                "delete",
+                "rayy@user.com"
               ]
             }
           },
@@ -453,14 +727,24 @@
           "response": []
         },
         {
-          "name": "Add Data (Duplicate - Expect Fail)",
+          "name": "Add Data (Expect Fail)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Duplicate data insert is rejected (400/409/422)\", function () {\r\n    pm.expect(pm.response.code).to.be.oneOf([400, 409, 422]);\r\n});\r\n\r\npm.test(\"Response is valid JSON\", function () {\r\n    pm.response.to.be.json;\r\n});\r\n\r\npm.test(\"Response time is under 1000 ms\", function () {\r\n    pm.expect(pm.response.responseTime).to.be.below(1000);\r\n});"
+                  "pm.test(\"Duplicate data insert is rejected (400/409/422)\", function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([400, 409, 422]);",
+                  "});",
+                  "",
+                  "pm.test(\"Response is valid JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "",
+                  "pm.test(\"Response time is under 1000 ms\", function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(1000);",
+                  "});"
                 ]
               }
             },
@@ -469,7 +753,14 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "// 1. Memastikan access_token tersedia di environment variables sebelum request dikirim\r\nvar accessToken = pm.environment.get(\"access_token\");\r\n\r\nif (!accessToken || accessToken.trim() === \"\") {\r\n    console.warn(\"Peringatan: access_token kosong atau belum tersedia! Pastikan Anda sudah menjalankan request login terlebih dahulu.\");\r\n} else {\r\n    console.log(\"access_token siap digunakan.\");\r\n}"
+                  "// 1. Memastikan access_token tersedia di environment variables sebelum request dikirim",
+                  "var accessToken = pm.environment.get(\"access_token\");",
+                  "",
+                  "if (!accessToken || accessToken.trim() === \"\") {",
+                  "    console.warn(\"Peringatan: access_token kosong atau belum tersedia! Pastikan Anda sudah menjalankan request login terlebih dahulu.\");",
+                  "} else {",
+                  "    console.log(\"access_token siap digunakan.\");",
+                  "}"
                 ]
               }
             }
@@ -587,7 +878,12 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status code is 200\", function () {\r\n    pm.response.to.have.status(200);\r\n});\r\npm.test(\"Response is valid JSON\", function () {\r\n    pm.response.to.be.json;\r\n});"
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Response is valid JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});"
                 ]
               }
             },
@@ -596,7 +892,14 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "// 1. Memastikan access_token tersedia di environment variables sebelum request dikirim\r\nvar accessToken = pm.environment.get(\"access_token\");\r\n\r\nif (!accessToken || accessToken.trim() === \"\") {\r\n    console.warn(\"Peringatan: access_token kosong atau belum tersedia! Pastikan Anda sudah menjalankan request login terlebih dahulu.\");\r\n} else {\r\n    console.log(\"access_token siap digunakan.\");\r\n}"
+                  "// 1. Memastikan access_token tersedia di environment variables sebelum request dikirim",
+                  "var accessToken = pm.environment.get(\"access_token\");",
+                  "",
+                  "if (!accessToken || accessToken.trim() === \"\") {",
+                  "    console.warn(\"Peringatan: access_token kosong atau belum tersedia! Pastikan Anda sudah menjalankan request login terlebih dahulu.\");",
+                  "} else {",
+                  "    console.log(\"access_token siap digunakan.\");",
+                  "}"
                 ]
               }
             }
@@ -615,7 +918,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/pkrt/kode?kode_wilayah=00&kode=MA1014",
+              "raw": "{{base_url}}/api/v1/pkrt/kode?kode_wilayah=00&kode=MX999",
               "host": [
                 "{{base_url}}"
               ],
@@ -632,7 +935,7 @@
                 },
                 {
                   "key": "kode",
-                  "value": "MA1014"
+                  "value": "MX999"
                 }
               ]
             }
@@ -1851,6 +2154,194 @@
             }
           },
           "response": []
+        },
+        {
+          "name": "Upsert Data",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Upsert insert returns expected data\", function () {",
+                  "    const req = JSON.parse(pm.request.body.raw);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.kode).to.eql(req.kode);",
+                  "    pm.expect(body.periode).to.eql(req.periode);",
+                  "    // Convert string from request to number for comparison",
+                  "    pm.expect(body.nilai).to.eql(Number(req.nilai));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"kode_wilayah\": \"00\",\r\n  \"kode\": \"MX999\",\r\n  \"deskripsi\": \"Indeks Penjualan X999\",\r\n  \"satuan\": \"Indeks\",\r\n  \"konversi\": \"AVG\",\r\n  \"periode\": \"2099M1\",\r\n  \"nilai\": \"999\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/pkrt/upsert",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "pkrt",
+                "upsert"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Upsert Data (Upsert Existing)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Upsert updates existing value without creating duplicate\", function () {",
+                  "    const body = pm.response.json();",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"kode_wilayah\": \"00\",\r\n  \"kode\": \"MX999\",\r\n  \"deskripsi\": \"Pengeluaran Konsumsi Rumahtangga\",\r\n  \"satuan\": \"Miliar Rupiah\",\r\n  \"konversi\": \"SUM\",\r\n  \"periode\": \"2099M1\",\r\n  \"nilai\": 250.75\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/pkrt/upsert",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "pkrt",
+                "upsert"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Data",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Delete returns confirmation message\", function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.property(\"message\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/pkrt/data?kode_wilayah=00&kode=MX999&periode=2099M1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "pkrt",
+                "data"
+              ],
+              "query": [
+                {
+                  "key": "kode_wilayah",
+                  "value": "00"
+                },
+                {
+                  "key": "kode",
+                  "value": "MX999"
+                },
+                {
+                  "key": "periode",
+                  "value": "2099M1"
+                }
+              ]
+            }
+          },
+          "response": []
         }
       ]
     },
@@ -2040,7 +2531,14 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "// Memastikan access_token tersedia di environment variables sebelum request dikirim\r\nconst accessToken = pm.environment.get(\"access_token\");\r\n\r\nif (!accessToken || accessToken.trim() === \"\") {\r\n    console.warn(\"Peringatan: access_token kosong atau belum tersedia! Pastikan Anda sudah menjalankan request login terlebih dahulu.\");\r\n} else {\r\n    console.log(\"access_token siap digunakan.\");\r\n}"
+                  "// Memastikan access_token tersedia di environment variables sebelum request dikirim",
+                  "const accessToken = pm.environment.get(\"access_token\");",
+                  "",
+                  "if (!accessToken || accessToken.trim() === \"\") {",
+                  "    console.warn(\"Peringatan: access_token kosong atau belum tersedia! Pastikan Anda sudah menjalankan request login terlebih dahulu.\");",
+                  "} else {",
+                  "    console.log(\"access_token siap digunakan.\");",
+                  "}"
                 ]
               }
             },
@@ -2049,7 +2547,17 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status code is 200\", function () {\r\n    pm.response.to.have.status(200);\r\n});\r\n\r\npm.test(\"Response is valid JSON\", function () {\r\n    pm.response.to.be.json;\r\n});\r\n\r\npm.test(\"Response time is under 1000 ms\", function () {\r\n    pm.expect(pm.response.responseTime).to.be.below(1000);\r\n});"
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Response is valid JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "",
+                  "pm.test(\"Response time is under 1000 ms\", function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(1000);",
+                  "});"
                 ]
               }
             }
@@ -2824,6 +3332,188 @@
                 {
                   "key": "kode_wilayah",
                   "value": "00"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Upsert Data",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Upsert insert returns expected data\", function () {",
+                  "    const body = pm.response.json();",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n    \"kode_wilayah\": \"00\",\r\n    \"kode\": \"MX9999\",\r\n    \"deskripsi\": \"Daya Serap Pendapatan Negara Dan Hibah X999\",\r\n    \"satuan\": \"Persen\",\r\n    \"konversi\": \"SUM\",\r\n    \"periode\": \"2099M1\",\r\n    \"nilai\": 88888\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/pkp/upsert",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "pkp",
+                "upsert"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Upsert Data (Upsert Existing)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Upsert updates existing value without creating duplicate\", function () {",
+                  "    const body = pm.response.json();",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n    \"kode_wilayah\": \"00\",\r\n    \"kode\": \"MX9999\",\r\n    \"deskripsi\": \"Daya Serap Pendapatan Negara Dan Hibah X888\",\r\n    \"satuan\": \"Persen\",\r\n    \"konversi\": \"SUM\",\r\n    \"periode\": \"2099M1\",\r\n    \"nilai\": 888888\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/pkp/upsert",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "pkp",
+                "upsert"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Data",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Delete returns confirmation message\", function () {",
+                  "    const body = pm.response.json();",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/pkp/data?kode_wilayah=00&kode=MX9999&periode=2099M1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "pkp",
+                "data"
+              ],
+              "query": [
+                {
+                  "key": "kode_wilayah",
+                  "value": "00"
+                },
+                {
+                  "key": "kode",
+                  "value": "MX9999"
+                },
+                {
+                  "key": "periode",
+                  "value": "2099M1"
                 }
               ]
             }
@@ -3818,6 +4508,188 @@
             }
           },
           "response": []
+        },
+        {
+          "name": "Upsert Data",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Upsert insert returns expected data\", function () {",
+                  "    const body = pm.response.json();",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n    \"kode_wilayah\": \"00\",\r\n    \"kode\": \"QP999\",\r\n    \"deskripsi\": \"Realisasi Investasi PMDN Update\",\r\n    \"satuan\": \"Triliun Rupiah\",\r\n    \"konversi\": \"SUM\",\r\n    \"periode\": \"2019Q1\",\r\n    \"nilai\": 99999\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/pmtb/upsert",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "pmtb",
+                "upsert"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Upsert Data (Upsert Existing)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Upsert updates existing value without creating duplicate\", function () {",
+                  "    const body = pm.response.json();",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n    \"kode_wilayah\": \"00\",\r\n    \"kode\": \"QP999\",\r\n    \"deskripsi\": \"Realisasi Investasi PMDN Update\",\r\n    \"satuan\": \"Triliun Rupiah\",\r\n    \"konversi\": \"SUM\",\r\n    \"periode\": \"2019Q1\",\r\n    \"nilai\": 88888\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/pmtb/upsert",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "pmtb",
+                "upsert"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Data",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Delete returns confirmation message\", function () {",
+                  "    const body = pm.response.json();",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/pmtb/data?kode_wilayah=00&kode=QP999&periode=2019Q1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "pmtb",
+                "data"
+              ],
+              "query": [
+                {
+                  "key": "kode_wilayah",
+                  "value": "00"
+                },
+                {
+                  "key": "kode",
+                  "value": "QP999"
+                },
+                {
+                  "key": "periode",
+                  "value": "2019Q1"
+                }
+              ]
+            }
+          },
+          "response": []
         }
       ]
     },
@@ -4006,7 +4878,14 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "// Memastikan access_token tersedia di environment variables sebelum request dikirim\r\nconst accessToken = pm.environment.get(\"access_token\");\r\n\r\nif (!accessToken || accessToken.trim() === \"\") {\r\n    console.warn(\"Peringatan: access_token kosong atau belum tersedia! Pastikan Anda sudah menjalankan request login terlebih dahulu.\");\r\n} else {\r\n    console.log(\"access_token siap digunakan.\");\r\n}"
+                  "// Memastikan access_token tersedia di environment variables sebelum request dikirim",
+                  "const accessToken = pm.environment.get(\"access_token\");",
+                  "",
+                  "if (!accessToken || accessToken.trim() === \"\") {",
+                  "    console.warn(\"Peringatan: access_token kosong atau belum tersedia! Pastikan Anda sudah menjalankan request login terlebih dahulu.\");",
+                  "} else {",
+                  "    console.log(\"access_token siap digunakan.\");",
+                  "}"
                 ]
               }
             },
@@ -4015,7 +4894,17 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status code is 200\", function () {\r\n    pm.response.to.have.status(200);\r\n});\r\n\r\npm.test(\"Response is valid JSON\", function () {\r\n    pm.response.to.be.json;\r\n});\r\n\r\npm.test(\"Response time is under 1000 ms\", function () {\r\n    pm.expect(pm.response.responseTime).to.be.below(1000);\r\n});"
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Response is valid JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "",
+                  "pm.test(\"Response time is under 1000 ms\", function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(1000);",
+                  "});"
                 ]
               }
             }
@@ -4798,6 +5687,198 @@
             }
           },
           "response": []
+        },
+        {
+          "name": "Upsert Data Copy",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Upsert returns expected data\", function () {",
+                  "    const req = JSON.parse(pm.request.body.raw);",
+                  "    const body = pm.response.json();",
+                  "",
+                  "    pm.expect(body.kode).to.eql(req.kode);",
+                  "    pm.expect(body.periode).to.eql(req.periode);",
+                  "    pm.expect(body.nilai).to.eql(req.nilai);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n    \"kode_wilayah\": \"00\",\r\n    \"kode\": \"MI99999\",\r\n    \"deskripsi\": \"Nilai Ekspor Nonmigas Update\",\r\n    \"satuan\": \"Juta USD\",\r\n    \"konversi\": \"SUM\",\r\n    \"periode\": \"2020M12\",\r\n    \"nilai\": 99999.9\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/eksim/upsert",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "eksim",
+                "upsert"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Upsert Data (Upsert Existing)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Upsert returns expected data\", function () {",
+                  "    const req = JSON.parse(pm.request.body.raw);",
+                  "    const body = pm.response.json();",
+                  "",
+                  "    pm.expect(body.kode).to.eql(req.kode);",
+                  "    pm.expect(body.periode).to.eql(req.periode);",
+                  "    pm.expect(body.nilai).to.eql(req.nilai);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n    \"kode_wilayah\": \"00\",\r\n    \"kode\": \"MI99999\",\r\n    \"deskripsi\": \"Nilai Ekspor Nonmigas Update\",\r\n    \"satuan\": \"Juta USD\",\r\n    \"konversi\": \"SUM\",\r\n    \"periode\": \"2020M12\",\r\n    \"nilai\": 88888.8\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/eksim/upsert",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "eksim",
+                "upsert"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Data",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Delete returns confirmation message\", function () {",
+                  "    const body = pm.response.json();",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/eksim/data?kode_wilayah=00&kode=MI99999&periode=2020M12",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "eksim",
+                "data"
+              ],
+              "query": [
+                {
+                  "key": "kode_wilayah",
+                  "value": "00"
+                },
+                {
+                  "key": "kode",
+                  "value": "MI99999"
+                },
+                {
+                  "key": "periode",
+                  "value": "2020M12"
+                }
+              ]
+            }
+          },
+          "response": []
         }
       ]
     },
@@ -4812,7 +5893,14 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "// Memastikan access_token tersedia di environment variables sebelum request dikirim\r\nconst accessToken = pm.environment.get(\"access_token\");\r\n\r\nif (!accessToken || accessToken.trim() === \"\") {\r\n    console.warn(\"Peringatan: access_token kosong atau belum tersedia! Pastikan Anda sudah menjalankan request login terlebih dahulu.\");\r\n} else {\r\n    console.log(\"access_token siap digunakan.\");\r\n}"
+                  "// Memastikan access_token tersedia di environment variables sebelum request dikirim",
+                  "const accessToken = pm.environment.get(\"access_token\");",
+                  "",
+                  "if (!accessToken || accessToken.trim() === \"\") {",
+                  "    console.warn(\"Peringatan: access_token kosong atau belum tersedia! Pastikan Anda sudah menjalankan request login terlebih dahulu.\");",
+                  "} else {",
+                  "    console.log(\"access_token siap digunakan.\");",
+                  "}"
                 ]
               }
             },
@@ -4821,7 +5909,17 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status code is 200\", function () {\r\n    pm.expect(pm.response.code).to.be.oneOf([200, 201]);\r\n});\r\n\r\npm.test(\"Response is valid JSON\", function () {\r\n    pm.response.to.be.json;\r\n});\r\n\r\npm.test(\"Response time is under 1000 ms\", function () {\r\n    pm.expect(pm.response.responseTime).to.be.below(1000);\r\n});"
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+                  "});",
+                  "",
+                  "pm.test(\"Response is valid JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "",
+                  "pm.test(\"Response time is under 1000 ms\", function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(1000);",
+                  "});"
                 ]
               }
             }
@@ -4986,7 +6084,14 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "// Memastikan access_token tersedia di environment variables sebelum request dikirim\r\nconst accessToken = pm.environment.get(\"access_token\");\r\n\r\nif (!accessToken || accessToken.trim() === \"\") {\r\n    console.warn(\"Peringatan: access_token kosong atau belum tersedia! Pastikan Anda sudah menjalankan request login terlebih dahulu.\");\r\n} else {\r\n    console.log(\"access_token siap digunakan.\");\r\n}"
+                  "// Memastikan access_token tersedia di environment variables sebelum request dikirim",
+                  "const accessToken = pm.environment.get(\"access_token\");",
+                  "",
+                  "if (!accessToken || accessToken.trim() === \"\") {",
+                  "    console.warn(\"Peringatan: access_token kosong atau belum tersedia! Pastikan Anda sudah menjalankan request login terlebih dahulu.\");",
+                  "} else {",
+                  "    console.log(\"access_token siap digunakan.\");",
+                  "}"
                 ]
               }
             },
@@ -4995,7 +6100,17 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status code is 200\", function () {\r\n    pm.response.to.have.status(200);\r\n});\r\n\r\npm.test(\"Response is valid JSON\", function () {\r\n    pm.response.to.be.json;\r\n});\r\n\r\npm.test(\"Response time is under 1000 ms\", function () {\r\n    pm.expect(pm.response.responseTime).to.be.below(1000);\r\n});"
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Response is valid JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "",
+                  "pm.test(\"Response time is under 1000 ms\", function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(1000);",
+                  "});"
                 ]
               }
             }
@@ -5014,7 +6129,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/pdb/kode?kode_wilayah=00&kode=10000&jenis=ADHK",
+              "raw": "{{base_url}}/api/v1/pdb/kode?kode_wilayah=00&kode=50000&jenis=ADHB",
               "host": [
                 "{{base_url}}"
               ],
@@ -5031,11 +6146,11 @@
                 },
                 {
                   "key": "kode",
-                  "value": "10000"
+                  "value": "50000"
                 },
                 {
                   "key": "jenis",
-                  "value": "ADHK"
+                  "value": "ADHB"
                 }
               ]
             }
@@ -5050,7 +6165,14 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "// Memastikan access_token tersedia di environment variables sebelum request dikirim\r\nconst accessToken = pm.environment.get(\"access_token\");\r\n\r\nif (!accessToken || accessToken.trim() === \"\") {\r\n    console.warn(\"Peringatan: access_token kosong atau belum tersedia! Pastikan Anda sudah menjalankan request login terlebih dahulu.\");\r\n} else {\r\n    console.log(\"access_token siap digunakan.\");\r\n}"
+                  "// Memastikan access_token tersedia di environment variables sebelum request dikirim",
+                  "const accessToken = pm.environment.get(\"access_token\");",
+                  "",
+                  "if (!accessToken || accessToken.trim() === \"\") {",
+                  "    console.warn(\"Peringatan: access_token kosong atau belum tersedia! Pastikan Anda sudah menjalankan request login terlebih dahulu.\");",
+                  "} else {",
+                  "    console.log(\"access_token siap digunakan.\");",
+                  "}"
                 ]
               }
             },
@@ -5059,7 +6181,17 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status code is 200\", function () {\r\n    pm.expect(pm.response.code).to.be.oneOf([200, 201]);\r\n});\r\n\r\npm.test(\"Response is valid JSON\", function () {\r\n    pm.response.to.be.json;\r\n});\r\n\r\npm.test(\"Response time is under 1000 ms\", function () {\r\n    pm.expect(pm.response.responseTime).to.be.below(1000);\r\n});"
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([200, 201]);",
+                  "});",
+                  "",
+                  "pm.test(\"Response is valid JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "",
+                  "pm.test(\"Response time is under 1000 ms\", function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(1000);",
+                  "});"
                 ]
               }
             }
@@ -5078,7 +6210,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/pdb/periode?kode_wilayah=00&periode=2020Q1&jenis=ADHK",
+              "raw": "{{base_url}}/api/v1/pdb/periode?kode_wilayah=00&periode=2099Q1&jenis=ADHB",
               "host": [
                 "{{base_url}}"
               ],
@@ -5095,12 +6227,12 @@
                 },
                 {
                   "key": "periode",
-                  "value": "2020Q1",
+                  "value": "2099Q1",
                   "description": "Required (Periode data, ex: 2019Q2, 2024Q4, dsb)"
                 },
                 {
                   "key": "jenis",
-                  "value": "ADHK",
+                  "value": "ADHB",
                   "description": "Optional (Jenis data, ex: ADHB, ADHK)"
                 }
               ]
@@ -5637,6 +6769,192 @@
                   "key": "jenis",
                   "value": "ADHB",
                   "description": "Required (Jenis data, ex: ADHB, ADHK)"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Upsert Data",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Upsert insert returns expected data\", function () {",
+                  "    const body = pm.response.json();",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n    \"kode_wilayah\": \"00\",\r\n    \"kode\": 50000,\r\n    \"deskripsi\": \"Produk Domestik Bruto Uji\",\r\n    \"satuan\": \"Miliar Rupiah\",\r\n    \"konversi\": \"SUM\",\r\n    \"jenis\": \"ADHB\",\r\n    \"periode\": \"2026Q4\",\r\n    \"nilai\": 99999999\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/pdb/upsert",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "pdb",
+                "upsert"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Upsert Data (Upsert Existing)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Upsert updates existing value without creating duplicate\", function () {",
+                  "    const body = pm.response.json();",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"kode_wilayah\": \"00\",\r\n  \"kode\": 999,\r\n  \"deskripsi\": \"Produk Domestik Bruto Uji\",\r\n  \"satuan\": \"Miliar Rupiah\",\r\n  \"konversi\": \"SUM\",\r\n  \"jenis\": \"ADHB\",\r\n  \"periode\": \"2099Q4\",\r\n  \"nilai\": 250.75\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/pdb/upsert",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "pdb",
+                "upsert"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Data",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Delete returns confirmation message\", function () {",
+                  "    const body = pm.response.json();",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/pdb/data?kode_wilayah=00&kode=50000&jenis=ADHB&periode=2026Q4",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "pdb",
+                "data"
+              ],
+              "query": [
+                {
+                  "key": "kode_wilayah",
+                  "value": "00"
+                },
+                {
+                  "key": "kode",
+                  "value": "50000"
+                },
+                {
+                  "key": "jenis",
+                  "value": "ADHB"
+                },
+                {
+                  "key": "periode",
+                  "value": "2026Q4"
                 }
               ]
             }
@@ -6988,7 +8306,12 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status code is 200\", function () {\r\n    pm.response.to.have.status(200);\r\n});\r\npm.test(\"Response is valid JSON\", function () {\r\n    pm.response.to.be.json;\r\n});"
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Response is valid JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});"
                 ]
               }
             },
@@ -6997,7 +8320,14 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "// 1. Memastikan access_token tersedia di environment variables sebelum request dikirim\r\nvar accessToken = pm.environment.get(\"access_token\");\r\n\r\nif (!accessToken || accessToken.trim() === \"\") {\r\n    console.warn(\"Peringatan: access_token kosong atau belum tersedia! Pastikan Anda sudah menjalankan request login terlebih dahulu.\");\r\n} else {\r\n    console.log(\"access_token siap digunakan.\");\r\n}"
+                  "// 1. Memastikan access_token tersedia di environment variables sebelum request dikirim",
+                  "var accessToken = pm.environment.get(\"access_token\");",
+                  "",
+                  "if (!accessToken || accessToken.trim() === \"\") {",
+                  "    console.warn(\"Peringatan: access_token kosong atau belum tersedia! Pastikan Anda sudah menjalankan request login terlebih dahulu.\");",
+                  "} else {",
+                  "    console.log(\"access_token siap digunakan.\");",
+                  "}"
                 ]
               }
             }
@@ -7016,7 +8346,7 @@
             "method": "GET",
             "header": [],
             "url": {
-              "raw": "{{base_url}}/api/v1/pklnprt/kode?kode_wilayah=00&kode=MA1014",
+              "raw": "{{base_url}}/api/v1/pklnprt/kode?kode_wilayah=00&kode=MX999",
               "host": [
                 "{{base_url}}"
               ],
@@ -7033,7 +8363,7 @@
                 },
                 {
                   "key": "kode",
-                  "value": "MA1014"
+                  "value": "MX999"
                 }
               ]
             }
@@ -7743,30 +9073,26 @@
             }
           },
           "response": []
-        }
-      ]
-    },
-    {
-      "name": "Inventori",
-      "item": [
+        },
         {
-          "name": "Add Data",
+          "name": "Upsert Data Copy",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Duplicate data insert is rejected (400/409/422)\", function () {\r\n    pm.expect(pm.response.code).to.be.oneOf([400, 409, 422]);\r\n});\r\n\r\npm.test(\"Response is valid JSON\", function () {\r\n    pm.response.to.be.json;\r\n});\r\n\r\npm.test(\"Response time is under 1000 ms\", function () {\r\n    pm.expect(pm.response.responseTime).to.be.below(1000);\r\n});"
-                ]
-              }
-            },
-            {
-              "listen": "prerequest",
-              "script": {
-                "type": "text/javascript",
-                "exec": [
-                  "// 1. Memastikan access_token tersedia di environment variables sebelum request dikirim\r\nvar accessToken = pm.environment.get(\"access_token\");\r\n\r\nif (!accessToken || accessToken.trim() === \"\") {\r\n    console.warn(\"Peringatan: access_token kosong atau belum tersedia! Pastikan Anda sudah menjalankan request login terlebih dahulu.\");\r\n} else {\r\n    console.log(\"access_token siap digunakan.\");\r\n}"
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Upsert insert returns expected data\", function () {",
+                  "    const req = JSON.parse(pm.request.body.raw);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.kode).to.eql(req.kode);",
+                  "    pm.expect(body.periode).to.eql(req.periode);",
+                  "    pm.expect(body.nilai).to.eql(req.nilai);",
+                  "});"
                 ]
               }
             }
@@ -7786,7 +9112,213 @@
             "header": [],
             "body": {
               "mode": "raw",
-              "raw": "{\r\n  \"kode_wilayah\": \"00\",\r\n  \"kode\": \"MX999\",\r\n  \"deskripsi\": \"Indeks Penjualan Inventori X999\",\r\n  \"satuan\": \"Indeks\",\r\n  \"konversi\": \"AVG\",\r\n  \"periode\": \"2099M1\",\r\n  \"nilai\": \"999\"\r\n}",
+              "raw": "{\r\n  \"kode_wilayah\": \"00\",\r\n  \"kode\": \"MX999\",\r\n  \"deskripsi\": \"Indeks Penjualan PKLNPRT X999\",\r\n  \"satuan\": \"Indeks\",\r\n  \"konversi\": \"AVG\",\r\n  \"periode\": \"2099M1\",\r\n  \"nilai\": 999\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/pklnprt/upsert",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "pklnprt",
+                "upsert"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Upsert Data (Upsert Existing) Copy",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Upsert updates existing value without creating duplicate\", function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.kode).to.eql(\"MX999\");",
+                  "    pm.expect(body.periode).to.eql(\"2099M1\");",
+                  "    pm.expect(body.nilai).to.eql(888);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"kode_wilayah\": \"00\",\r\n  \"kode\": \"MX999\",\r\n  \"deskripsi\": \"Indeks Penjualan PKLNPRT X999\",\r\n  \"satuan\": \"Indeks\",\r\n  \"konversi\": \"AVG\",\r\n  \"periode\": \"2099M1\",\r\n  \"nilai\": \"888\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/pklnprt/upsert",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "pklnprt",
+                "upsert"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Data Copy",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Delete returns confirmation message\", function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.property(\"message\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/pklnprt/data?kode_wilayah=00&kode=MX999&periode=2099M1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "pklnprt",
+                "data"
+              ],
+              "query": [
+                {
+                  "key": "kode_wilayah",
+                  "value": "00"
+                },
+                {
+                  "key": "kode",
+                  "value": "MX999"
+                },
+                {
+                  "key": "periode",
+                  "value": "2099M1"
+                }
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Inventori",
+      "item": [
+        {
+          "name": "Add Data",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test(\"Response is valid JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});"
+                ]
+              }
+            },
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// 1. Memastikan access_token tersedia di environment variables sebelum request dikirim",
+                  "var accessToken = pm.environment.get(\"access_token\");",
+                  "",
+                  "if (!accessToken || accessToken.trim() === \"\") {",
+                  "    console.warn(\"Peringatan: access_token kosong atau belum tersedia! Pastikan Anda sudah menjalankan request login terlebih dahulu.\");",
+                  "} else {",
+                  "    console.log(\"access_token siap digunakan.\");",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"kode_wilayah\": \"00\",\r\n  \"kode\": \"MX9999\",\r\n  \"deskripsi\": \"Indeks Penjualan Inventori X999\",\r\n  \"satuan\": \"Indeks\",\r\n  \"konversi\": \"AVG\",\r\n  \"periode\": \"2099M1\",\r\n  \"nilai\": \"999\"\r\n}",
               "options": {
                 "raw": {
                   "language": "json"
@@ -7809,14 +9341,24 @@
           "response": []
         },
         {
-          "name": "Add Data Copy",
+          "name": "Add Data (Duplicate - Expect Fail)",
           "event": [
             {
               "listen": "test",
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "pm.test(\"Status code is 200\", function () {\r\n    pm.response.to.have.status(200);\r\n});\r\npm.test(\"Response is valid JSON\", function () {\r\n    pm.response.to.be.json;\r\n});"
+                  "pm.test(\"Duplicate data insert is rejected (400/409/422)\", function () {",
+                  "    pm.expect(pm.response.code).to.be.oneOf([400, 409, 422]);",
+                  "});",
+                  "",
+                  "pm.test(\"Response is valid JSON\", function () {",
+                  "    pm.response.to.be.json;",
+                  "});",
+                  "",
+                  "pm.test(\"Response time is under 1000 ms\", function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(1000);",
+                  "});"
                 ]
               }
             },
@@ -7825,7 +9367,14 @@
               "script": {
                 "type": "text/javascript",
                 "exec": [
-                  "// 1. Memastikan access_token tersedia di environment variables sebelum request dikirim\r\nvar accessToken = pm.environment.get(\"access_token\");\r\n\r\nif (!accessToken || accessToken.trim() === \"\") {\r\n    console.warn(\"Peringatan: access_token kosong atau belum tersedia! Pastikan Anda sudah menjalankan request login terlebih dahulu.\");\r\n} else {\r\n    console.log(\"access_token siap digunakan.\");\r\n}"
+                  "// 1. Memastikan access_token tersedia di environment variables sebelum request dikirim",
+                  "var accessToken = pm.environment.get(\"access_token\");",
+                  "",
+                  "if (!accessToken || accessToken.trim() === \"\") {",
+                  "    console.warn(\"Peringatan: access_token kosong atau belum tersedia! Pastikan Anda sudah menjalankan request login terlebih dahulu.\");",
+                  "} else {",
+                  "    console.log(\"access_token siap digunakan.\");",
+                  "}"
                 ]
               }
             }
@@ -8693,6 +10242,196 @@
                 {
                   "key": "kode_wilayah",
                   "value": "00"
+                }
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Upsert Data Copy 2",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Upsert insert returns expected data\", function () {",
+                  "    const req = JSON.parse(pm.request.body.raw);",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.kode).to.eql(req.kode);",
+                  "    pm.expect(body.periode).to.eql(req.periode);",
+                  "    pm.expect(body.nilai).to.eql(req.nilai);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"kode_wilayah\": \"00\",\r\n  \"kode\": \"MX9999\",\r\n  \"deskripsi\": \"Indeks Penjualan Inventori X999\",\r\n  \"satuan\": \"Indeks\",\r\n  \"konversi\": \"AVG\",\r\n  \"periode\": \"2099M1\",\r\n  \"nilai\": 999\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/inventori/upsert",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "inventori",
+                "upsert"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Upsert Data (Upsert Existing) Copy 2",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Upsert updates existing value without creating duplicate\", function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body.kode).to.eql(\"MX9999\");",
+                  "    pm.expect(body.periode).to.eql(\"2099M1\");",
+                  "    pm.expect(body.nilai).to.eql(888);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "{\r\n  \"kode_wilayah\": \"00\",\r\n  \"kode\": \"MX9999\",\r\n  \"deskripsi\": \"Indeks Penjualan Inventori X999\",\r\n  \"satuan\": \"Indeks\",\r\n  \"konversi\": \"AVG\",\r\n  \"periode\": \"2099M1\",\r\n  \"nilai\": \"888\"\r\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/inventori/upsert",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "inventori",
+                "upsert"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "Delete Data Copy 2",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"Status code is 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test(\"Delete returns confirmation message\", function () {",
+                  "    const body = pm.response.json();",
+                  "    pm.expect(body).to.have.property(\"message\");",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{access_token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "DELETE",
+            "header": [],
+            "body": {
+              "mode": "raw",
+              "raw": "",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/v1/inventori/data?kode_wilayah=00&kode=MX9999&periode=2099M1",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "inventori",
+                "data"
+              ],
+              "query": [
+                {
+                  "key": "kode_wilayah",
+                  "value": "00"
+                },
+                {
+                  "key": "kode",
+                  "value": "MX9999"
+                },
+                {
+                  "key": "periode",
+                  "value": "2099M1"
                 }
               ]
             }

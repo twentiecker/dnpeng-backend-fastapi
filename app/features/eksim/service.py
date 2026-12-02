@@ -49,6 +49,35 @@ def add_eksim(
         )
 
 
+def upsert_eksim(
+    db: Session,
+    kode_wilayah: str,
+    kode: str,
+    deskripsi: str,
+    satuan: str,
+    konversi: str,
+    periode: str,
+    nilai: float,
+):
+    try:
+        tahun, freq, period = parse_periode(periode)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+    data = Eksim(
+        kode_wilayah=kode_wilayah,
+        kode=kode,
+        deskripsi=deskripsi,
+        satuan=satuan,
+        konversi=konversi,
+        tahun=tahun,
+        freq=freq,
+        period=period,
+        nilai=nilai,
+    )
+    return repo.upsert_eksim(db, data)
+
+
 def get_eksim_data(
     db: Session, kode_wilayah: str, kode: str | None, periode: str | None
 ):
@@ -540,4 +569,31 @@ def get_aggregated_data(
 
     return {
         "data": result,
+    }
+
+
+def delete_eksim(
+    db: Session,
+    kode_wilayah: str,
+    kode: str,
+    periode: str,
+):
+    try:
+        tahun, freq, period = parse_periode(periode)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+    existing = repo.get_eksim_unique(db, kode_wilayah, kode, tahun, freq, period)
+    if not existing:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Data Eksim dengan kombinasi kode_wilayah, kode, dan periode tersebut tidak ditemukan.",
+        )
+
+    repo.delete_eksim(db, existing)
+    return {
+        "message": "Data Eksim berhasil dihapus",
+        "kode_wilayah": kode_wilayah,
+        "kode": kode,
+        "periode": periode,
     }

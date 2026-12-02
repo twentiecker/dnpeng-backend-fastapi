@@ -50,6 +50,66 @@ def add_pdb(
         )
 
 
+def upsert_pdb(
+    db: Session,
+    kode_wilayah: str,
+    kode: int,
+    deskripsi: str,
+    satuan: str,
+    konversi: str,
+    jenis: str,
+    periode: str,
+    nilai: float,
+):
+    try:
+        tahun, freq, period = parse_periode(periode)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+    data = Pdb(
+        kode_wilayah=kode_wilayah,
+        kode=kode,
+        deskripsi=deskripsi,
+        satuan=satuan,
+        konversi=konversi,
+        jenis=jenis,
+        tahun=tahun,
+        freq=freq,
+        period=period,
+        nilai=nilai,
+    )
+    return repo.upsert_pdb(db, data)
+
+
+def delete_pdb(
+    db: Session,
+    kode_wilayah: str,
+    kode: int,
+    jenis: str,
+    periode: str,
+):
+    try:
+        tahun, freq, period = parse_periode(periode)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+    existing = repo.get_pdb_unique(db, kode_wilayah, kode, jenis, tahun, freq, period)
+    if not existing:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Data PDB dengan kombinasi kode_wilayah, kode, jenis, dan periode tersebut tidak ditemukan.",
+        )
+
+    repo.delete_pdb(db, existing)
+    return {
+        "message": "Data PDB berhasil dihapus",
+        "kode_wilayah": kode_wilayah,
+        "kode": kode,
+        "jenis": jenis,
+        "periode": periode,
+    }
+
+
 def get_pdb_data(
     db: Session,
     kode_wilayah: str,

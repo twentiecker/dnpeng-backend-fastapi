@@ -39,6 +39,56 @@ def filter_inventori(
     )
 
 
+def get_inventori_unique(
+    db: Session,
+    kode_wilayah: str,
+    kode: str,
+    tahun: int,
+    freq: str,
+    period: int,
+):
+    return (
+        db.query(Inventori)
+        .filter(
+            Inventori.kode_wilayah == kode_wilayah,
+            Inventori.kode == kode,
+            Inventori.tahun == tahun,
+            Inventori.freq == freq,
+            Inventori.period == period,
+        )
+        .first()
+    )
+
+
+def upsert_inventori(db: Session, data: Inventori):
+    existing = get_inventori_unique(
+        db,
+        data.kode_wilayah,
+        data.kode,
+        data.tahun,
+        data.freq,
+        data.period,
+    )
+    if existing:
+        existing.deskripsi = data.deskripsi
+        existing.satuan = data.satuan
+        existing.konversi = data.konversi
+        existing.nilai = data.nilai
+        db.commit()
+        db.refresh(existing)
+        return existing
+
+    db.add(data)
+    db.commit()
+    db.refresh(data)
+    return data
+
+
+def delete_inventori(db: Session, obj: Inventori):
+    db.delete(obj)
+    db.commit()
+
+
 def get_inventori_by_kode(db: Session, kode_wilayah: str, kode: str):
     return (
         db.query(Inventori)
@@ -69,7 +119,9 @@ def query_timeseries(
     start: str | None = None,
     end: str | None = None,
 ):
-    query = db.query(Inventori).filter(Inventori.kode_wilayah == kode_wilayah, Inventori.kode == kode)
+    query = db.query(Inventori).filter(
+        Inventori.kode_wilayah == kode_wilayah, Inventori.kode == kode
+    )
     if start:
         tahun, freq, period = parse_periode(start)
         query = query.filter(

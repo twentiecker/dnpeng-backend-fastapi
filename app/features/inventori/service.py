@@ -618,3 +618,57 @@ def get_aggregated_data(
     return {
         "data": result,
     }
+
+
+def upsert_inventori(
+    db: Session,
+    kode_wilayah: str,
+    kode: str,
+    deskripsi: str,
+    satuan: str,
+    konversi: str,
+    periode: str,
+    nilai: float,
+):
+    try:
+        tahun, freq, period = parse_periode(periode)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+    data = Inventori(
+        kode_wilayah=kode_wilayah,
+        kode=kode,
+        deskripsi=deskripsi,
+        satuan=satuan,
+        konversi=konversi,
+        tahun=tahun,
+        freq=freq,
+        period=period,
+        nilai=nilai,
+    )
+    return repo.upsert_inventori(db, data)
+
+
+def delete_inventori(
+    db: Session,
+    kode_wilayah: str,
+    kode: str,
+    periode: str,
+):
+    try:
+        tahun, freq, period = parse_periode(periode)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+    existing = repo.get_inventori_unique(db, kode_wilayah, kode, tahun, freq, period)
+    if not existing:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Data Inventori dengan kombinasi kode_wilayah, kode, dan periode tersebut tidak ditemukan.",
+        )
+
+    deskripsi = existing.deskripsi
+    repo.delete_inventori(db, existing)
+    return {
+        "message": f"Data Inventori ({deskripsi}) berhasil dihapus",
+    }

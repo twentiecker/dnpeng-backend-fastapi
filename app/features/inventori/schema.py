@@ -115,3 +115,7 @@ class AggregatorItem(BaseModel):
 
 class InventoriAggregatorResponse(BaseModel):
     data: dict[str, AggregatorItem]
+
+
+class InventoriUpsert(InventoriCreate):
+    pass

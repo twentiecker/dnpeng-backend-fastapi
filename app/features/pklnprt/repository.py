@@ -69,7 +69,9 @@ def query_timeseries(
     start: str | None = None,
     end: str | None = None,
 ):
-    query = db.query(Pklnprt).filter(Pklnprt.kode_wilayah == kode_wilayah, Pklnprt.kode == kode)
+    query = db.query(Pklnprt).filter(
+        Pklnprt.kode_wilayah == kode_wilayah, Pklnprt.kode == kode
+    )
     if start:
         tahun, freq, period = parse_periode(start)
         query = query.filter(
@@ -123,3 +125,53 @@ def get_latest(db: Session, kode_wilayah: str):
         .all()
     )
     return data
+
+
+def get_pklnprt_unique(
+    db: Session,
+    kode_wilayah: str,
+    kode: str,
+    tahun: int,
+    freq: str,
+    period: int,
+):
+    return (
+        db.query(Pklnprt)
+        .filter(
+            Pklnprt.kode_wilayah == kode_wilayah,
+            Pklnprt.kode == kode,
+            Pklnprt.tahun == tahun,
+            Pklnprt.freq == freq,
+            Pklnprt.period == period,
+        )
+        .first()
+    )
+
+
+def upsert_pklnprt(db: Session, data: Pklnprt):
+    existing = get_pklnprt_unique(
+        db,
+        data.kode_wilayah,
+        data.kode,
+        data.tahun,
+        data.freq,
+        data.period,
+    )
+    if existing:
+        existing.deskripsi = data.deskripsi
+        existing.satuan = data.satuan
+        existing.konversi = data.konversi
+        existing.nilai = data.nilai
+        db.commit()
+        db.refresh(existing)
+        return existing
+
+    db.add(data)
+    db.commit()
+    db.refresh(data)
+    return data
+
+
+def delete_pklnprt(db: Session, obj: Pklnprt):
+    db.delete(obj)
+    db.commit()

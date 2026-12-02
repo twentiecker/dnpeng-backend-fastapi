@@ -1,21 +1,33 @@
-from pydantic_settings import BaseSettings
+from pathlib import Path
 from typing import List
+from pydantic_settings import BaseSettings, SettingsConfigDict
+import os
+
+BASE_DIR = Path(__file__).resolve().parent.parent.parent
+ENV_FILE = BASE_DIR / ".env"
 
 
 class Settings(BaseSettings):
-    ENV: str
+    model_config = SettingsConfigDict(
+        env_file=ENV_FILE,
+        env_file_encoding="utf-8",
+        extra="ignore",
+    )
 
-    APP_NAME: str
-    SECRET_KEY: str
-    ALGORITHM: str
-    ACCESS_TOKEN_EXPIRE_MINUTES: int
+    ENV: str = "development"
 
-    POSTGRES_SERVER: str
-    POSTGRES_USER: str
-    POSTGRES_PASSWORD: str
-    POSTGRES_DB: str
-    POSTGRES_PORT: int
+    APP_NAME: str = "DNPENG Backend API"
+    SECRET_KEY: str = "change-me"
+    ALGORITHM: str = "HS256"
+    ACCESS_TOKEN_EXPIRE_MINUTES: int = 11520
 
+    POSTGRES_SERVER: str = "localhost"
+    POSTGRES_USER: str = "postgres"
+    POSTGRES_PASSWORD: str = "rayy19"
+    POSTGRES_DB: str = "dnpeng_db"
+    POSTGRES_PORT: str = "5432"
+
+    DATABASE_URL_ENV: str = os.getenv("DATABASE_URL", "")
     BACKEND_CORS_ORIGINS: List[str] = ["*"]
 
     API_HOST: str = "127.0.0.1"
@@ -23,31 +35,6 @@ class Settings(BaseSettings):
 
     BASE_PATH: str = "public/files"
     BASE_PATH_CPANEL: str = "/home/apidnpen/api-suplemen/public/files"
-    # ALLOWED_CATEGORIES: List[str] = [
-    #     "intl",
-    #     "bca",
-    #     "bri",
-    #     "lps",
-    #     "core",
-    #     "djsef",
-    #     "indef",
-    #     "mandiri",
-    #     "danamon",
-    #     "pefindo",
-    #     "kemenko",
-    #     "kemenkeu",
-    #     "bi",
-    #     "samuel",
-    #     "data",
-    #     "pengeluaran",
-    #     "produksi",
-    #     "suplemen",
-    #     "vicon",
-    #     "rapat",
-    #     "paparan",
-    #     "brs",
-    #     "lapres",
-    # ]
     ALLOWED_EXTENSIONS: List[str] = [
         ".pdf",
         ".xls",
@@ -58,15 +45,23 @@ class Settings(BaseSettings):
         ".docx",
     ]
 
-    class Config:
-        env_file = ".env"
-
     @property
     def DATABASE_URL(self):
+        if self.ENV != "production":
+            return (
+                "postgresql+psycopg2://postgres:rayy19@localhost:5432/dnpeng_db"
+                "?sslmode=disable"
+            )
+        ssl_mode = (
+            "disable"
+            if self.POSTGRES_SERVER in ("localhost", "127.0.0.1")
+            else "require"
+        )
         return (
             f"postgresql+psycopg2://{self.POSTGRES_USER}:"
             f"{self.POSTGRES_PASSWORD}@{self.POSTGRES_SERVER}:"
             f"{self.POSTGRES_PORT}/{self.POSTGRES_DB}"
+            f"?sslmode={ssl_mode}"
         )
 
 

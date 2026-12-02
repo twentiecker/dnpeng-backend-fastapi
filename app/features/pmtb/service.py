@@ -40,7 +40,7 @@ def add_pmtb(
         nilai=nilai,
     )
     try:
-        return repo.Pmtb(db, data)
+        return repo.create_pmtb(db, data)
     except IntegrityError:
         db.rollback()
         raise HTTPException(
@@ -367,6 +367,63 @@ def get_annual_chart(db: Session, kode_wilayah: str, kode: str):
                 "data": nilai,
             }
         ],
+    }
+
+
+def upsert_pmtb(
+    db: Session,
+    kode_wilayah: str,
+    kode: str,
+    deskripsi: str,
+    satuan: str,
+    konversi: str,
+    periode: str,
+    nilai: float,
+):
+    try:
+        tahun, freq, period = parse_periode(periode)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+    data = Pmtb(
+        kode_wilayah=kode_wilayah,
+        kode=kode,
+        deskripsi=deskripsi,
+        satuan=satuan,
+        konversi=konversi,
+        tahun=tahun,
+        freq=freq,
+        period=period,
+        nilai=nilai,
+    )
+    return repo.upsert_pmtb(db, data)
+
+
+def delete_pmtb(
+    db: Session,
+    kode_wilayah: str,
+    kode: str,
+    periode: str,
+):
+    try:
+        tahun, freq, period = parse_periode(periode)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+    existing = repo.get_pmtb_unique(db, kode_wilayah, kode, tahun, freq, period)
+    if not existing:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Data PMTB dengan kombinasi kode_wilayah, kode, dan periode tersebut tidak ditemukan.",
+        )
+
+    deskripsi = existing.deskripsi
+    repo.delete_pmtb(db, existing)
+    return {
+        "message": f"Data PMTB ({deskripsi}) berhasil dihapus",
+        "kode_wilayah": kode_wilayah,
+        "kode": kode,
+        "periode": periode,
     }
 
 

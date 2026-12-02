@@ -117,3 +117,7 @@ class AggregatorItem(BaseModel):
 
 class EksimAggregatorResponse(BaseModel):
     data: dict[str, AggregatorItem]
+
+
+class EksimUpsert(EksimCreate):
+    pass

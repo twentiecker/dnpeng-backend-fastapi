@@ -8,6 +8,7 @@ from typing import Optional
 from app.api.deps import get_db
 from app.features.inventori.schema import (
     InventoriCreate,
+    InventoriUpsert,
     InventoriResponse,
     InventoriAggregatorResponse,
 )
@@ -19,7 +20,11 @@ router = APIRouter()
 
 
 @router.post("/data", response_model=InventoriResponse)
-def create_inventori(data: InventoriCreate, db: Session = Depends(get_db)):
+def create_inventori(
+    data: InventoriCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
     return service.add_inventori(
         db,
         data.kode_wilayah,
@@ -44,16 +49,22 @@ def inventori_data(
 
 
 @router.get("/kode", response_model=list[InventoriResponse])
-def inventori_kode(kode_wilayah: str, kode: str, db: Session = Depends(get_db),
-                   current_user: User = Depends(get_current_user),
-                   ):
+def inventori_kode(
+    kode_wilayah: str,
+    kode: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
     return service.get_inventori_kode(db, kode_wilayah, kode)
 
 
 @router.get("/periode", response_model=list[InventoriResponse])
-def inventori_periode(kode_wilayah: str, periode: str, db: Session = Depends(get_db),
-                      current_user: User = Depends(get_current_user),
-                      ):
+def inventori_periode(
+    kode_wilayah: str,
+    periode: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
     return service.get_inventori_periode(db, kode_wilayah, periode)
 
 
@@ -70,47 +81,61 @@ def inventori_timeseries(
 
 
 @router.get("/indikator")
-def indikator_list(kode_wilayah: str, db: Session = Depends(get_db),
-                   current_user: User = Depends(get_current_user),
-                   ):
+def indikator_list(
+    kode_wilayah: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
     return service.get_indikator_list(db, kode_wilayah)
 
 
 @router.get("/latest", response_model=list[InventoriResponse])
-def inventori_latest(kode_wilayah: str, db: Session = Depends(get_db),
-                     current_user: User = Depends(get_current_user),
-                     ):
+def inventori_latest(
+    kode_wilayah: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
     return service.get_latest(db, kode_wilayah)
 
 
 @router.get("/growth")
 def inventori_growth(
-    kode_wilayah: str, kode: str, type: str, db: Session = Depends(get_db),
+    kode_wilayah: str,
+    kode: str,
+    type: str,
+    db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     return service.get_growth_rate(db, kode_wilayah, kode, type)
 
+
 @router.get("/quarter")
 def inventori_quarter(
-    kode_wilayah: str, kode: str, db: Session = Depends(get_db),
+    kode_wilayah: str,
+    kode: str,
+    db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    ):
+):
     return service.get_quarter_data(db, kode_wilayah, kode)
 
 
 @router.get("/annual")
 def inventori_annual(
-    kode_wilayah: str, kode: str, db: Session = Depends(get_db),
+    kode_wilayah: str,
+    kode: str,
+    db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    ):
+):
     return service.get_annual_data(db, kode_wilayah, kode)
 
 
 @router.get("/chart")
 def inventori_chart(
-    kode_wilayah: str, kode: str, db: Session = Depends(get_db),
+    kode_wilayah: str,
+    kode: str,
+    db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
-    ):
+):
     return service.get_chart_data(db, kode_wilayah, kode)
 
 
@@ -161,3 +186,32 @@ def get_aggregated_data(
         db,
         kode_wilayah,
     )
+
+
+@router.post("/upsert", response_model=InventoriResponse)
+def upsert_inventori(
+    data: InventoriUpsert,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return service.upsert_inventori(
+        db,
+        data.kode_wilayah,
+        data.kode,
+        data.deskripsi,
+        data.satuan,
+        data.konversi,
+        data.periode,
+        data.nilai,
+    )
+
+
+@router.delete("/data")
+def delete_inventori(
+    kode_wilayah: str = Query(...),
+    kode: str = Query(...),
+    periode: str = Query(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return service.delete_inventori(db, kode_wilayah, kode, periode)

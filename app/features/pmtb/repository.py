@@ -117,3 +117,53 @@ def get_latest(db: Session, kode_wilayah: str):
     )
     data = db.query(Pmtb).join(sub, Pmtb.id == sub.c.id).filter(sub.c.rn == 1).all()
     return data
+
+
+def get_pmtb_unique(
+    db: Session,
+    kode_wilayah: str,
+    kode: str,
+    tahun: int,
+    freq: str,
+    period: int,
+):
+    return (
+        db.query(Pmtb)
+        .filter(
+            Pmtb.kode_wilayah == kode_wilayah,
+            Pmtb.kode == kode,
+            Pmtb.tahun == tahun,
+            Pmtb.freq == freq,
+            Pmtb.period == period,
+        )
+        .first()
+    )
+
+
+def upsert_pmtb(db: Session, data: Pmtb):
+    existing = get_pmtb_unique(
+        db,
+        data.kode_wilayah,
+        data.kode,
+        data.tahun,
+        data.freq,
+        data.period,
+    )
+    if existing:
+        existing.deskripsi = data.deskripsi
+        existing.satuan = data.satuan
+        existing.konversi = data.konversi
+        existing.nilai = data.nilai
+        db.commit()
+        db.refresh(existing)
+        return existing
+
+    db.add(data)
+    db.commit()
+    db.refresh(data)
+    return data
+
+
+def delete_pmtb(db: Session, obj: Pmtb):
+    db.delete(obj)
+    db.commit()
