@@ -76,6 +76,10 @@ class PkpResponse(BaseModel):
         from_attributes = True
 
 
+class PkpUpsert(PkpCreate):
+    pass
+
+
 # ======================================================
 # Schema Agregator
 # ======================================================

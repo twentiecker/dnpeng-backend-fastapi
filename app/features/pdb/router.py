@@ -6,14 +6,21 @@ from fastapi import (
 from sqlalchemy.orm import Session
 from typing import Optional
 from app.api.deps import get_db
-from app.features.pdb.schema import PdbCreate, PdbResponse
+from app.features.pdb.schema import PdbCreate, PdbResponse, PdbUpsert
 from app.features.pdb import service
+from app.api.deps import get_db, get_current_user
+from app.features.pdb import service
+from app.models.user import User
 
 router = APIRouter()
 
 
 @router.post("/data", response_model=PdbResponse)
-def create_pdb(data: PdbCreate, db: Session = Depends(get_db)):
+def create_pdb(
+    data: PdbCreate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
     return service.add_pdb(
         db,
         data.kode_wilayah,
@@ -34,6 +41,7 @@ def pdb_data(
     jenis: Optional[str] = Query(None),
     periode: Optional[str] = Query(None),
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     return service.get_pdb_data(db, kode_wilayah, kode, jenis, periode)
 
@@ -44,6 +52,7 @@ def pdb_kode(
     kode: int,
     jenis: Optional[str] = Query(None),
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     return service.get_pdb_kode(db, kode_wilayah, kode, jenis)
 
@@ -54,6 +63,7 @@ def pdb_periode(
     periode: str,
     jenis: Optional[str] = Query(None),
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     return service.get_pdb_periode(db, kode_wilayah, periode, jenis)
 
@@ -66,36 +76,61 @@ def pdb_timeseries(
     start: Optional[str] = None,
     end: Optional[str] = None,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     return service.get_timeseries(db, kode_wilayah, kode, jenis, start, end)
 
 
 @router.get("/indikator")
-def indikator_list(kode_wilayah: str, db: Session = Depends(get_db)):
+def indikator_list(
+    kode_wilayah: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
     return service.get_indikator_list(db, kode_wilayah)
 
 
 @router.get("/latest", response_model=list[PdbResponse])
 def pdb_latest(
-    kode_wilayah: str, jenis: Optional[str] = Query(None), db: Session = Depends(get_db)
+    kode_wilayah: str,
+    jenis: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     return service.get_latest(db, kode_wilayah, jenis)
 
 
 @router.get("/growth")
 def pdb_growth(
-    kode_wilayah: str, kode: int, jenis: str, type: str, db: Session = Depends(get_db)
+    kode_wilayah: str,
+    kode: int,
+    jenis: str,
+    type: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     return service.get_growth_rate(db, kode_wilayah, kode, jenis, type)
 
 
 @router.get("/annual")
-def pdb_annual(kode_wilayah: str, kode: int, jenis: str, db: Session = Depends(get_db)):
+def pdb_annual(
+    kode_wilayah: str,
+    kode: int,
+    jenis: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
     return service.get_annual_data(db, kode_wilayah, kode, jenis)
 
 
 @router.get("/chart")
-def pdb_chart(kode_wilayah: str, kode: int, jenis: str, db: Session = Depends(get_db)):
+def pdb_chart(
+    kode_wilayah: str,
+    kode: int,
+    jenis: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
     return service.get_chart_data(db, kode_wilayah, kode, jenis)
 
 
@@ -106,6 +141,7 @@ def pdb_growth_chart(
     jenis: str,
     type: str = "qtoq",
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     return service.get_growth_chart(db, kode_wilayah, kode, jenis, type)
 
@@ -116,5 +152,37 @@ def pdb_annual_chart(
     kode: int,
     jenis: str,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     return service.get_annual_chart(db, kode_wilayah, kode, jenis)
+
+
+@router.post("/upsert", response_model=PdbResponse)
+def upsert_pdb(
+    data: PdbUpsert,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return service.upsert_pdb(
+        db,
+        data.kode_wilayah,
+        data.kode,
+        data.deskripsi,
+        data.satuan,
+        data.konversi,
+        data.jenis,
+        data.periode,
+        data.nilai,
+    )
+
+
+@router.delete("/data")
+def delete_pdb(
+    kode_wilayah: str = Query(...),
+    kode: int = Query(...),
+    jenis: str = Query(...),
+    periode: str = Query(...),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return service.delete_pdb(db, kode_wilayah, kode, jenis, periode)

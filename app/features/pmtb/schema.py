@@ -117,3 +117,7 @@ class AggregatorItem(BaseModel):
 
 class PmtbAggregatorResponse(BaseModel):
     data: dict[str, AggregatorItem]
+
+
+class PmtbUpsert(PmtbCreate):
+    pass

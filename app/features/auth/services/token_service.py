@@ -12,6 +12,7 @@ from app.core.config import settings
 from app.core.security import hash_token
 from app.features.auth import repository as token_repo
 from app.repositories import user as user_repo
+from sqlalchemy.exc import IntegrityError
 
 
 def create_access_token(data: dict):
@@ -85,7 +86,7 @@ def refresh_access_token(db: Session, refresh_token: str):
     }
 
 
-def blacklist_token(db, token: str, token_type: str):
+def blacklist_token(db: Session, token: str, token_type: str):
     try:
         payload = jwt.decode(
             token, settings.SECRET_KEY, algorithms=[settings.ALGORITHM]
@@ -96,9 +97,21 @@ def blacklist_token(db, token: str, token_type: str):
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Invalid token",
         )
+
+    hashed = hash_token(token)
+    if token_repo.get_blacklisted_token(db, hashed):
+        return
+
     entry = TokenBlacklist(
-        token=hash_token(token),
+        token=hashed,
         token_type=token_type,
-        expired_at=datetime.fromtimestamp(exp),
+        expired_at=(
+            datetime.fromtimestamp(exp, tz=timezone.utc)
+            if exp is not None
+            else datetime.now(timezone.utc)
+        ),
     )
-    token_repo.create_token(db, entry)
+    try:
+        token_repo.create_token(db, entry)
+    except IntegrityError:
+        db.rollback()

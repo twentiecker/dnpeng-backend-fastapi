@@ -1,5 +1,6 @@
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
 from collections import defaultdict
 from app.models.pkrt import Pkrt
 from app.features.pkrt import repository as repo
@@ -38,7 +39,14 @@ def add_pkrt(
         period=period,
         nilai=nilai,
     )
-    return repo.create_pkrt(db, data)
+    try:
+        return repo.create_pkrt(db, data)
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Data dengan kombinasi kode_wilayah, kode, tahun, freq, dan period tersebut sudah ada.",
+        )
 
 
 def get_pkrt_data(
@@ -49,7 +57,8 @@ def get_pkrt_data(
     period = None
     if periode:
         tahun, freq, period = parse_periode(periode)
-    return repo.filter_pkrt(db, kode_wilayah, kode, tahun, freq, period)
+    hasil = repo.filter_pkrt(db, kode_wilayah, kode, tahun, freq, period)
+    return hasil
 
 
 def get_pkrt_kode(db: Session, kode_wilayah: str, kode: str):
@@ -609,4 +618,60 @@ def get_aggregated_data(
 
     return {
         "data": result,
+    }
+
+
+def upsert_pkrt(
+    db: Session,
+    kode_wilayah: str,
+    kode: str,
+    deskripsi: str,
+    satuan: str,
+    konversi: str,
+    periode: str,
+    nilai: float,
+):
+    try:
+        tahun, freq, period = parse_periode(periode)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+    data = Pkrt(
+        kode_wilayah=kode_wilayah,
+        kode=kode,
+        deskripsi=deskripsi,
+        satuan=satuan,
+        konversi=konversi,
+        tahun=tahun,
+        freq=freq,
+        period=period,
+        nilai=nilai,
+    )
+    return repo.upsert_pkrt(db, data)
+
+
+def delete_pkrt(
+    db: Session,
+    kode_wilayah: str,
+    kode: str,
+    periode: str,
+):
+    try:
+        tahun, freq, period = parse_periode(periode)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+    existing = repo.get_pkrt_unique(db, kode_wilayah, kode, tahun, freq, period)
+    if not existing:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Data PKRT dengan kombinasi kode_wilayah, kode, dan periode tersebut tidak ditemukan.",
+        )
+
+    repo.delete_pkrt(db, existing)
+    return {
+        "message": "Data PKRT berhasil dihapus",
+        "kode_wilayah": kode_wilayah,
+        "kode": kode,
+        "periode": periode,
     }

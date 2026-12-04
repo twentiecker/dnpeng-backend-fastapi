@@ -1,5 +1,6 @@
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
 from collections import defaultdict
 from app.models.pmtb import Pmtb
 from app.features.pmtb import repository as repo
@@ -38,7 +39,14 @@ def add_pmtb(
         period=period,
         nilai=nilai,
     )
-    return repo.create_pmtb(db, data)
+    try:
+        return repo.create_pmtb(db, data)
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Data dengan kombinasi kode_wilayah, kode, tahun, freq, dan period tersebut sudah ada.",
+        )
 
 
 def get_pmtb_data(
@@ -359,6 +367,63 @@ def get_annual_chart(db: Session, kode_wilayah: str, kode: str):
                 "data": nilai,
             }
         ],
+    }
+
+
+def upsert_pmtb(
+    db: Session,
+    kode_wilayah: str,
+    kode: str,
+    deskripsi: str,
+    satuan: str,
+    konversi: str,
+    periode: str,
+    nilai: float,
+):
+    try:
+        tahun, freq, period = parse_periode(periode)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+    data = Pmtb(
+        kode_wilayah=kode_wilayah,
+        kode=kode,
+        deskripsi=deskripsi,
+        satuan=satuan,
+        konversi=konversi,
+        tahun=tahun,
+        freq=freq,
+        period=period,
+        nilai=nilai,
+    )
+    return repo.upsert_pmtb(db, data)
+
+
+def delete_pmtb(
+    db: Session,
+    kode_wilayah: str,
+    kode: str,
+    periode: str,
+):
+    try:
+        tahun, freq, period = parse_periode(periode)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+    existing = repo.get_pmtb_unique(db, kode_wilayah, kode, tahun, freq, period)
+    if not existing:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Data PMTB dengan kombinasi kode_wilayah, kode, dan periode tersebut tidak ditemukan.",
+        )
+
+    deskripsi = existing.deskripsi
+    repo.delete_pmtb(db, existing)
+    return {
+        "message": f"Data PMTB ({deskripsi}) berhasil dihapus",
+        "kode_wilayah": kode_wilayah,
+        "kode": kode,
+        "periode": periode,
     }
 
 

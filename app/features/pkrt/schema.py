@@ -115,3 +115,7 @@ class AggregatorItem(BaseModel):
 
 class PkrtAggregatorResponse(BaseModel):
     data: dict[str, AggregatorItem]
+
+
+class PkrtUpsert(PkrtCreate):
+    pass

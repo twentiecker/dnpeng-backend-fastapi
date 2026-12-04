@@ -60,5 +60,10 @@ class PdbResponse(BaseModel):
     nilai: float
     # wilayah: MiniWilayahResponse
 
-    class Config:
-        from_attributes = True
+
+class Config:
+    from_attributes = True
+
+
+class PdbUpsert(PdbCreate):
+    pass
