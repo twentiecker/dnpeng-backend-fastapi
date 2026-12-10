@@ -1,31 +1,38 @@
 # Skenario Pengujian API — Autentikasi & 7 Modul Data (`DNPeng API`)
 
-Dokumen ini berisi rincian skenario pengujian lengkap untuk seluruh *endpoint* pada **DNPeng API**, mencakup **Autentikasi** serta **7 modul data**: **PKRT**, **PKP**, **PMTB**, **EKSIM**, **PDB**, **PKLNPRT**, dan **INVENTORI**.
+Dokumen ini berisi rincian skenario pengujian lengkap untuk seluruh *endpoint* inti pada **DNPeng API**, mencakup **Autentikasi** serta **7 modul data**: **PKRT**, **PKP**, **PMTB**, **EKSIM**, **PDB**, **PKLNPRT**, dan **INVENTORI**.
 
 Seluruh *endpoint* modul data dilindungi oleh mekanisme autentikasi **Bearer Token (JWT)** dan diuji menggunakan **Postman Collection Runner** dengan tiga kategori kasus pengujian:
-* **Positive Case:** Alur normal dengan token, parameter query, dan *payload* yang valid, termasuk operasi *upsert* dan pembersihan data (`DELETE`).
-* **Edge Case:** Kondisi batas seperti data kosong (*empty array/object*), pembaruan data melalui `POST .../upsert`, atau satu titik data pada perhitungan pertumbuhan.
-* **Negative Case:** Pengujian duplikasi data pada `POST .../data` (`kode_wilayah`, `kode`, `tahun`, `freq`, `period` yang sama), akses tanpa token/token tidak valid atau sudah di-*revoke* (`401`), data tidak ditemukan saat `DELETE` (`404`), serta kesalahan tipe/format parameter maupun *payload* (`400`/`409`/`422`).
+
+* **Positive Case:** Alur normal dengan token otorisasi, parameter query, dan *payload* yang valid, termasuk operasi *upsert* (via file Excel) dan pembersihan data uji (`DELETE`).
+* **Edge Case:** Kondisi batas seperti data kosong (*empty array/object*), pembaruan data melalui `POST .../upsert`, atau satu titik data / nilai `0` pada perhitungan pertumbuhan.
+* **Negative Case:** Pengujian duplikasi data pada `POST .../data` (`kode_wilayah`, `kode`, `tahun`, `freq`, `period` yang sama), pelanggaran hak akses antar-peran (`403 Forbidden`), akses tanpa token/token tidak valid atau sudah di-*revoke* (`401 Unauthorized`), data tidak ditemukan saat `DELETE` (`404 Not Found`), serta kesalahan tipe/format parameter maupun *payload* (`400`/`409`/`422`).
 
 ---
 
 ## Ringkasan Daftar Endpoint & Skenario per Modul
 
-### A. Modul Autentikasi (`Auth` — 5 Endpoint)
+### A. Modul Autentikasi (`Auth` — 9 Request)
+
+Menguji siklus hidup penuh akun pengguna, pemisahan hak akses `admin` vs *non-admin*, rotasi token, hingga pembersihan akun uji.
 
 | No | Nama Request | Method | Endpoint | Autentikasi |
 | :---: | :--- | :---: | :--- | :---: |
-| 1 | Register User | `POST` | `/api/v1/auth/register` | Bearer Token (`admin`) |
-| 2 | Login User | `POST` | `/api/v1/auth/login` | No Auth |
-| 3 | Refresh Access Token | `POST` | `/api/v1/auth/refresh` | No Auth (Refresh Token Body) |
-| 4 | Logout User | `POST` | `/api/v1/auth/logout` | No Auth (Access & Refresh Token Body) |
-| 5 | Delete User | `DELETE` | `/api/v1/auth/delete/{email}` | No Auth |
+| 1 | Login User (Admin) | `POST` | `/api/v1/auth/login` | No Auth (`x-www-form-urlencoded`) |
+| 2 | Register User (Sukses) | `POST` | `/api/v1/auth/register` | Bearer Token (`admin`) |
+| 3 | Register User (Duplicate - Expect Fail) | `POST` | `/api/v1/auth/register` | Bearer Token (`admin`) |
+| 4 | Login User (Tester) | `POST` | `/api/v1/auth/login` | No Auth (`x-www-form-urlencoded`) |
+| 5 | Login User (Wrong Password - Expect Fail) | `POST` | `/api/v1/auth/login` | No Auth (`x-www-form-urlencoded`) |
+| 6 | Register User (Non-Admin - Expect Fail) | `POST` | `/api/v1/auth/register` | Bearer Token (`user` / non-admin) |
+| 7 | Refresh Token | `POST` | `/api/v1/auth/refresh` | Bearer Token + Refresh Token Body |
+| 8 | Logout User | `POST` | `/api/v1/auth/logout` | Bearer Token + Access & Refresh Token Body |
+| 9 | Delete User (Cleanup) | `DELETE` | `/api/v1/auth/delete/{email}` | Bearer Token (`admin`) |
 
 ---
 
-### B. Modul Berbasis Frekuensi Bulanan/Triwulanan (`PKRT`, `PKP`, `PMTB`, `EKSIM`, `PKLNPRT`, `INVENTORI` — 19 Request per Modul)
+### B. Modul Berbasis Frekuensi Bulanan/Triwulanan (`PKRT`, `PKP`, `PMTB`, `EKSIM`, `PKLNPRT`, `INVENTORI` — 18 Request per Modul)
 
-Setiap modul pada kelompok ini memiliki **19 *request*** (termasuk pengujian duplikat pada `POST .../data`, dua skenario `POST .../upsert` untuk insert & update, serta `DELETE .../data`) dengan pola *endpoint* sebagai berikut *(ganti `{modul}` dengan `pkrt`, `pkp`, `pmtb`, `eksim`, `pklnprt`, atau `inventori`)*:
+Setiap modul pada kelompok ini memiliki **18 *request*** (mencakup pengujian *CRUD*, validasi duplikat pada `POST .../data`, *timeseries*, perhitungan pertumbuhan, agregasi triwulanan/tahunan, struktur *chart*, *upsert* via Excel pada `POST .../upsert`, serta `DELETE .../data`) dengan pola *endpoint* sebagai berikut *(ganti `{modul}` dengan `pkrt`, `pkp`, `pmtb`, `eksim`, `pklnprt`, atau `inventori`)*:
 
 | No | Nama Request | Method | Endpoint | Autentikasi |
 | :---: | :--- | :---: | :--- | :---: |
@@ -45,15 +52,14 @@ Setiap modul pada kelompok ini memiliki **19 *request*** (termasuk pengujian dup
 | 14 | Get Quarter Chart Data by Kode | `GET` | `/api/v1/{modul}/quarter/chart` | Bearer Token |
 | 15 | Get Annual Chart Data by Kode | `GET` | `/api/v1/{modul}/annual/chart` | Bearer Token |
 | 16 | Get Aggregated Data | `GET` | `/api/v1/{modul}/aggregated` | Bearer Token |
-| 17 | Upsert Data (Insert Baru) | `POST` | `/api/v1/{modul}/upsert` | Bearer Token |
-| 18 | Upsert Data (Update Nilai) | `POST` | `/api/v1/{modul}/upsert` | Bearer Token |
-| 19 | Delete Data | `DELETE` | `/api/v1/{modul}/data` | Bearer Token |
+| 17 | Upsert Data (Excel) | `POST` | `/api/v1/{modul}/upsert` | Bearer Token (`multipart/form-data`) |
+| 18 | Delete Data | `DELETE` | `/api/v1/{modul}/data` | Bearer Token |
 
 ---
 
-### C. Modul Produk Domestik Bruto (`PDB` — 16 Request)
+### C. Modul Produk Domestik Bruto (`PDB` — 15 Request)
 
-Modul **PDB** memiliki struktur data berbasis triwulanan dengan parameter `jenis` (`ADHB` / `ADHK`) dan tipe `kode` berupa bilangan bulat (`integer`), terdiri dari **16 *request***:
+Modul **PDB** memiliki struktur data berbasis triwulanan dengan parameter wajib `jenis` (`ADHB` / `ADHK`) dan tipe `kode` berupa bilangan bulat (`integer`), terdiri dari **15 *request***:
 
 | No | Nama Request | Method | Endpoint | Autentikasi |
 | :---: | :--- | :---: | :--- | :---: |
@@ -70,9 +76,8 @@ Modul **PDB** memiliki struktur data berbasis triwulanan dengan parameter `jenis
 | 11 | Get Chart Data by Kode | `GET` | `/api/v1/pdb/chart` | Bearer Token |
 | 12 | Get Growth Chart Data by Kode and Type | `GET` | `/api/v1/pdb/growth/chart` | Bearer Token |
 | 13 | Get Annual Chart Data by Kode | `GET` | `/api/v1/pdb/annual/chart` | Bearer Token |
-| 14 | Upsert Data (Insert Baru) | `POST` | `/api/v1/pdb/upsert` | Bearer Token |
-| 15 | Upsert Data (Update Nilai) | `POST` | `/api/v1/pdb/upsert` | Bearer Token |
-| 16 | Delete Data | `DELETE` | `/api/v1/pdb/data` | Bearer Token |
+| 14 | Upsert Data (Excel) | `POST` | `/api/v1/pdb/upsert` | Bearer Token (`multipart/form-data`) |
+| 15 | Delete Data | `DELETE` | `/api/v1/pdb/data` | Bearer Token |
 
 ---
 
@@ -80,41 +85,54 @@ Modul **PDB** memiliki struktur data berbasis triwulanan dengan parameter `jenis
 
 ### 1. Autentikasi — `Auth` (`/api/v1/auth/...`)
 
-#### 1.1 `POST Register User` (`{{base_url}}/api/v1/auth/register`)
-* **Header:** `Authorization: Bearer {{admin_token}}`
-* **Body (`application/json`):** `name`, `email`, `password`, `role`
-* **Skenario Pengujian:**
-  1. **\[Positive\] Registrasi user baru oleh role `admin`:** Mengembalikan status `200 OK` dengan data user yang baru terdaftar.
-  2. **\[Negative\] Registrasi oleh user non-admin atau email sudah terdaftar:** Mengembalikan status `403 Forbidden` (`Not authorized`) atau `400 Bad Request` (`Email already registered`).
-
-#### 1.2 `POST Login User` (`{{base_url}}/api/v1/auth/login`)
+#### 1.1 `POST Login User` (`{{base_url}}/api/v1/auth/login`)
 * **Body (`x-www-form-urlencoded`):** `username`, `password`
 * **Skenario Pengujian:**
-  1. **\[Positive\] Login dengan kredensial valid:**
+  1. **\[Positive\] Login dengan kredensial valid (Admin & Tester):**
      * **Ekspektasi:** Status kode `200 OK`, `Content-Type` `application/json`, dan waktu respons di bawah `1000 ms`.
      * **Validasi Struktur:** *Response body* memiliki *key* `access_token`, `refresh_token`, `token_type` (`bearer`), dan objek `user` (`id`, `name`, `email`, `role`).
-     * **Aksi Lanjutan:** Menyimpan nilai `access_token` dan `refresh_token` ke dalam *environment variable* Postman untuk seluruh *request* berikutnya.
+     * **Aksi Lanjutan:** Menyimpan nilai `access_token` / `admin_token` (untuk admin) serta `user_access_token` dan `user_refresh_token` (untuk tester) ke dalam *environment variable* Postman untuk seluruh *request* berikutnya.
   2. **\[Edge Case\] Input username mengandung spasi di awal/akhir atau perbedaan huruf kapital:**
      * **Ekspektasi:** Sistem menolak dengan bersih (`401` / `422`) tanpa memicu `500 Internal Server Error`.
   3. **\[Negative\] Login dengan password salah, user tidak terdaftar, atau field wajib kosong:**
      * **Ekspektasi:** Mengembalikan status `401 Unauthorized` atau `422 Unprocessable Entity` dalam format JSON valid.
 
-#### 1.3 `POST Refresh Access Token` (`{{base_url}}/api/v1/auth/refresh`)
-* **Body (`application/json`):** `{"refresh_token": "{{refresh_token}}"}`
+#### 1.2 `POST Register User` (`{{base_url}}/api/v1/auth/register`)
+* **Header:** `Authorization: Bearer {{admin_token}}`
+* **Body (`application/json`):** `name`, `email`, `password`, `role`
 * **Skenario Pengujian:**
-  1. **\[Positive\] Pembaruan token dengan `refresh_token` aktif:** Mengembalikan `200 OK` beserta pasangan `access_token` dan `refresh_token` baru, sekaligus memasukkan `refresh_token` lama ke `token_blacklist`.
-  2. **\[Negative\] Menggunakan `refresh_token` yang sudah di-*revoke* atau tidak valid:** Mengembalikan `401 Unauthorized` (`Token has been revoked` / `Invalid or expired refresh token`).
+  1. **\[Positive\] Registrasi user baru oleh role `admin`:**
+     * **Ekspektasi:** Mengembalikan status `201 Created` (atau `200 OK`) dengan data user yang baru terdaftar (`email`, `name`, `role`).
+  2. **\[Negative\] Registrasi dengan email yang sudah terdaftar (Duplikat):**
+     * **Ekspektasi:** Mengembalikan status `409 Conflict` (atau `400 Bad Request` — `Email already registered`).
+  3. **\[Negative\] Registrasi oleh user non-admin (`user_access_token`):**
+     * **Ekspektasi:** Mengembalikan status `403 Forbidden` (`Not authorized`), memastikan kontrol akses berbasis peran (*RBAC*) berjalan.
+
+#### 1.3 `POST Refresh Token` (`{{base_url}}/api/v1/auth/refresh`)
+* **Header:** `Authorization: Bearer {{user_refresh_token}}`
+* **Body (`application/json`):** `{"refresh_token": "{{user_refresh_token}}"}`
+* **Skenario Pengujian:**
+  1. **\[Positive\] Pembaruan token dengan `refresh_token` aktif:**
+     * **Ekspektasi:** Mengembalikan `200 OK` beserta pasangan `access_token` baru (dan `refresh_token` jika rotasi diaktifkan), sekaligus memasukkan token lama ke `token_blacklist`.
+  2. **\[Negative\] Menggunakan `refresh_token` yang sudah di-*revoke* atau tidak valid:**
+     * **Ekspektasi:** Mengembalikan `401 Unauthorized` (`Token has been revoked` / `Invalid or expired refresh token`).
 
 #### 1.4 `POST Logout User` (`{{base_url}}/api/v1/auth/logout`)
-* **Body (`application/json`):** `{"access_token": "{{access_token}}", "refresh_token": "{{refresh_token}}"}`
+* **Header:** `Authorization: Bearer {{user_access_token}}`
+* **Body (`application/json`):** `{"access_token": "{{user_access_token}}", "refresh_token": "{{user_refresh_token}}"}`
 * **Skenario Pengujian:**
-  1. **\[Positive\] Logout dengan pasangan token aktif:** Memasukkan `access_token` dan `refresh_token` ke `token_blacklist` secara idempoten (aman jika salah satu token sudah lebih dulu ter-blacklist) dan mengembalikan `200 OK` (`{"message": "Successfully logged out"}`).
-  2. **\[Negative\] Token memiliki format/signature tidak valid:** Mengembalikan `401 Unauthorized` tanpa memicu `500 Internal Server Error`.
+  1. **\[Positive\] Logout dengan pasangan token aktif:**
+     * **Ekspektasi:** Memasukkan `access_token` dan `refresh_token` ke `token_blacklist` secara idempoten (aman jika salah satu token sudah lebih dulu ter-blacklist) dan mengembalikan `200 OK` (`{"message": "Successfully logged out"}`).
+  2. **\[Negative\] Token memiliki format/signature tidak valid atau sudah logout sebelumnya:**
+     * **Ekspektasi:** Mengembalikan `401 Unauthorized` tanpa memicu `500 Internal Server Error`.
 
 #### 1.5 `DELETE Delete User` (`{{base_url}}/api/v1/auth/delete/{email}`)
+* **Header:** `Authorization: Bearer {{admin_token}}`
 * **Skenario Pengujian:**
-  1. **\[Positive\] Menghapus akun uji berdasarkan `email`:** Mengembalikan `200 OK` (`{"message": "User deleted successfully"}`).
-  2. **\[Negative\] Menghapus `email` yang tidak terdaftar:** Mengembalikan `404 Not Found` (`User not found`).
+  1. **\[Positive\] Menghapus akun uji berdasarkan `email` oleh admin:**
+     * **Ekspektasi:** Mengembalikan `200 OK` (`{"message": "User deleted successfully"}`).
+  2. **\[Negative\] Menghapus `email` yang tidak terdaftar atau tanpa otorisasi admin:**
+     * **Ekspektasi:** Mengembalikan `404 Not Found` (`User not found`) atau `403 Forbidden`.
 
 ---
 
@@ -123,8 +141,8 @@ Modul **PDB** memiliki struktur data berbasis triwulanan dengan parameter `jenis
 * **Berlaku untuk:** `pkrt`, `pkp`, `pmtb`, `eksim`, `pdb`, `pklnprt`, `inventori`
 * **Header:** `Authorization: Bearer {{access_token}}`
 * **Contoh Parameter Khusus:**
-  * `pkrt`, `pkp`, `pmtb`, `eksim`, `pklnprt`, `inventori`: `kode` bertipe `string` (contoh: `"MA1014"`, `"MKP001"`), `periode` format `YYYYM1-12` atau `YYYYQ1-4`.
-  * `pdb`: `kode` bertipe `integer` (contoh: `10000`), `jenis` (`"ADHB"` atau `"ADHK"`), `periode` format `YYYYQ1-4`.
+  * `pkrt`, `pkp`, `pmtb`, `eksim`, `pklnprt`, `inventori`: `kode` bertipe `string` (contoh: `"MX999"`, `"MX9999"`, `"QP999"`, `"MI99999"`), `periode` format `YYYYM1-12` atau `YYYYQ1-4`.
+  * `pdb`: `kode` bertipe `integer` (contoh: `50000`, `10000`), `jenis` (`"ADHB"` atau `"ADHK"`), `periode` format `YYYYQ1-4`.
 * **Skenario Pengujian:**
   1. **\[Positive\] Tambah data baru dengan payload dan token valid:**
      * **Ekspektasi:** Status kode `200 OK` (atau `201 Created`) dengan *response body* JSON yang sesuai skema modul.
@@ -250,7 +268,7 @@ Modul **PDB** memiliki struktur data berbasis triwulanan dengan parameter `jenis
 * **Berlaku untuk:** `pkrt`, `pkp`, `pmtb`, `eksim`, `pklnprt`, `inventori`
 * **Parameter Query:** `kode_wilayah=00&kode={kode}`
 * **Skenario Pengujian:**
-  1. **\[Positive\] Ambil data hasil konversi/agregasi triwulanan berdasarkan `kode`:**
+  1. **\[Positive\] Ambil data hasil konversi/agregasi triwulanan berdasarkan `kode`:
      * **Ekspektasi:** Status `200 OK`, objek JSON valid dengan `kode` sesuai query dan `data` bertipe *array*.
   2. **\[Edge Case\] Data bulanan belum lengkap untuk membentuk triwulan atau `kode` tidak ditemukan:**
      * **Ekspektasi:** Mengembalikan `200 OK` dengan `data: []`.
@@ -264,7 +282,7 @@ Modul **PDB** memiliki struktur data berbasis triwulanan dengan parameter `jenis
 * **Berlaku untuk:** `pkrt`, `pkp`, `pmtb`, `eksim`, `pdb`, `pklnprt`, `inventori`
 * **Parameter Query:** `kode_wilayah=00&kode={kode}` (ditambah `&jenis=ADHK` untuk PDB)
 * **Skenario Pengujian:**
-  1. **\[Positive\] Ambil data hasil agregasi tahunan berdasarkan `kode`:**
+  1. **\[Positive\] Ambil data hasil agregasi tahunan berdasarkan `kode`:
      * **Ekspektasi:** Status `200 OK`, objek JSON valid dengan `kode` sesuai query dan `data` bertipe *array*.
   2. **\[Edge Case\] Data tahunan belum tersedia untuk `kode` tersebut:**
      * **Ekspektasi:** Mengembalikan `200 OK` dengan `data: []`.
@@ -341,16 +359,17 @@ Modul **PDB** memiliki struktur data berbasis triwulanan dengan parameter `jenis
 
 ---
 
-### 18. Insert atau Update Data — `POST /api/v1/{modul}/upsert` (`Upsert Data`)
+### 18. Insert atau Update Data (Excel) — `POST /api/v1/{modul}/upsert` (`Upsert Data (Excel)`)
 
 * **Berlaku untuk:** `pkrt`, `pkp`, `pmtb`, `eksim`, `pdb`, `pklnprt`, `inventori`
 * **Header:** `Authorization: Bearer {{access_token}}`
+* **Body (`multipart/form-data`):** `file` (berkas `.xlsx`), `kode_wilayah` (contoh: `00`)
 * **Skenario Pengujian:**
-  1. **\[Positive — Insert\] Mengirim kombinasi kunci unik yang belum ada di database:**
-     * **Ekspektasi:** Status `200 OK`, sistem menyimpan baris data baru dan mengembalikan objek record yang tersimpan.
-  2. **\[Edge Case — Update\] Mengirim ulang kombinasi kunci unik yang sama dengan perubahan `nilai` atau metadata (`deskripsi`, `satuan`, `konversi`):**
-     * **Ekspektasi:** Status `200 OK`, sistem memperbarui baris yang sudah ada tanpa membuat duplikat maupun memicu `409 Conflict`.
-  3. **\[Negative\] Format `periode` tidak valid atau akses tanpa token:**
+  1. **\[Positive — Insert & Update\] Mengunggah berkas `.xlsx` berformat template resmi berisi kombinasi baris baru dan baris yang sudah ada di database:**
+     * **Ekspektasi:** Status `200 OK`, sistem menyisipkan baris baru sekaligus memperbarui nilai baris eksisting tanpa menimbulkan duplikasi maupun `409 Conflict`.
+  2. **\[Edge Case\] Mengunggah berkas Excel kosong (hanya *header* tanpa baris data) atau nilai angka `0`:**
+     * **Ekspektasi:** Sistem memproses dengan aman (`200 OK` atau `400 Bad Request` terstruktur) tanpa memicu `500 Internal Server Error`.
+  3. **\[Negative\] Ekstensi file bukan `.xlsx`/`.xls`, struktur kolom tidak sesuai template, `kode_wilayah` kosong, atau akses tanpa token:**
      * **Ekspektasi:** Mengembalikan `400 Bad Request`, `422 Unprocessable Entity`, atau `401 Unauthorized`.
 
 ---
@@ -368,24 +387,16 @@ Modul **PDB** memiliki struktur data berbasis triwulanan dengan parameter `jenis
 
 ---
 
-## Rekapitulasi Jumlah Request & Hasil Eksekusi Postman Runner
+## Rekapitulasi Jumlah Request per Modul
 
 | No | Folder / Modul | Jumlah Request | Keterangan |
 | :---: | :--- | :---: | :--- |
-| 1 | `Auth` | 5 | `register`, `login`, `refresh`, `logout`, `delete/{email}` |
-| 2 | `PKRT` | 19 | Termasuk `POST Add Data` (normal & duplikat), `POST Upsert` (2x), dan `DELETE Data` |
-| 3 | `PKP` | 19 | Termasuk `POST Add Data` (normal & duplikat), `POST Upsert` (2x), dan `DELETE Data` |
-| 4 | `PMTB` | 19 | Termasuk `POST Add Data` (normal & duplikat), `POST Upsert` (2x), dan `DELETE Data` |
-| 5 | `EKSIM` | 19 | Termasuk `POST Add Data` (normal & duplikat), `POST Upsert` (2x), dan `DELETE Data` |
-| 6 | `PDB` | 16 | Tanpa `/quarter`, `/quarter/chart`, dan `/aggregated`; termasuk `upsert` & `delete` |
-| 7 | `PKLNPRT` | 19 | Termasuk `POST Add Data` (normal & duplikat), `POST Upsert` (2x), dan `DELETE Data` |
-| 8 | `INVENTORI` | 19 | Termasuk `POST Add Data` (normal & duplikat), `POST Upsert` (2x), dan `DELETE Data` |
-| **Total** | **Seluruh Koleksi** | **135** | **485 / 485 Assertions Passed (`0 Failed`, `0 Errors`)** |
-
-### Ringkasan Hasil Pengujian Terakhir (`DNPeng API - dev`)
-* **Total Assertions:** `485` (`485 Passed`, `0 Failed`, `0 Skipped`, `0 Errors`)
-* **Durasi Eksekusi Runner:** `16s 863ms` (rata-rata waktu respons `22 ms`)
-* **Perbaikan Backend yang Diterapkan Selama Pengujian:**
-  * `app/features/pmtb/service.py`: Mengganti pemanggilan `repo.Pmtb(db, data)` menjadi `repo.create_pmtb(db, data)` pada `add_pmtb` untuk mengatasi `TypeError`.
-  * `app/features/pkrt/repository.py`: Menambahkan `return data` pada fungsi `get_latest` agar mengembalikan `list` (`[]` saat kosong) sesuai *response schema*.
-  * `app/features/auth/services/token_service.py`: Menambahkan pengecekan duplikasi token sebelum penyimpanan ke `TokenBlacklist` serta penanganan `IntegrityError` pada `blacklist_token` agar proses `logout` bersifat idempoten.
+| 1 | `Auth` | 9 | Login (Admin/Tester/Salah), Register (Sukses/Duplikat/Non-Admin), Refresh, Logout, Delete User |
+| 2 | `PKRT` | 18 | Termasuk `POST Add Data` (normal & duplikat), `POST Upsert (Excel)`, dan `DELETE Data` |
+| 3 | `PKP` | 18 | Termasuk `POST Add Data` (normal & duplikat), `POST Upsert (Excel)`, dan `DELETE Data` |
+| 4 | `PMTB` | 18 | Termasuk `POST Add Data` (normal & duplikat), `POST Upsert (Excel)`, dan `DELETE Data` |
+| 5 | `EKSIM` | 18 | Termasuk `POST Add Data` (normal & duplikat), `POST Upsert (Excel)`, dan `DELETE Data` |
+| 6 | `PDB` | 15 | Tanpa `/quarter`, `/quarter/chart`, dan `/aggregated`; termasuk `upsert` Excel & `delete` |
+| 7 | `PKLNPRT` | 18 | Termasuk `POST Add Data` (normal & duplikat), `POST Upsert (Excel)`, dan `DELETE Data` |
+| 8 | `INVENTORI` | 18 | Termasuk `POST Add Data` (normal & duplikat), `POST Upsert (Excel)`, dan `DELETE Data` |
+| **Total** | **Seluruh Koleksi** | **132** | **Mencakup Positive Case, Edge Case, dan Negative Case pada Auth & 7 Modul Data** |
