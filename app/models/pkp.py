@@ -28,7 +28,7 @@ class Pkp(Base):
     kode = Column(String, index=True, nullable=False)
     deskripsi = Column(String, nullable=False)
     satuan = Column(String, nullable=False)
-    konversi = Column(String, nullable=False)
+    konversi = Column(String, nullable=True) # Catatan: nullable diubah menjadi True agar kolom konversi di database mengizinkan NULL apabila ada indikator tanpa metode konversi (selaras dengan validasi schema Optional)
     tahun = Column(Integer, index=True, nullable=False)
     freq = Column(String(1), index=True, nullable=False)  # M / Q / Y
     period = Column(Integer, index=True, nullable=False)  # 1-12 / 1-4

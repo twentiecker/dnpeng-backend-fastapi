@@ -148,7 +148,7 @@ def get_pklnprt_unique(
     )
 
 
-def upsert_pklnprt(db: Session, data: Pklnprt):
+def upsert_pklnprt(db: Session, data: Pklnprt) -> str:
     existing = get_pklnprt_unique(
         db,
         data.kode_wilayah,
@@ -158,18 +158,23 @@ def upsert_pklnprt(db: Session, data: Pklnprt):
         data.period,
     )
     if existing:
+        is_changed = (
+            existing.deskripsi != data.deskripsi
+            or existing.satuan != data.satuan
+            or existing.konversi != data.konversi
+            or existing.nilai != data.nilai
+        )
+        if not is_changed:
+            return "skipped"
+
         existing.deskripsi = data.deskripsi
         existing.satuan = data.satuan
         existing.konversi = data.konversi
         existing.nilai = data.nilai
-        db.commit()
-        db.refresh(existing)
-        return existing
+        return "updated"
 
     db.add(data)
-    db.commit()
-    db.refresh(data)
-    return data
+    return "inserted"
 
 
 def delete_pklnprt(db: Session, obj: Pklnprt):

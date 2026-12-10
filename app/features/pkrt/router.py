@@ -1,14 +1,18 @@
+# Catatan: menambahkan File, Form, dan UploadFile untuk menerima unggahan file Excel via multipart/form-data
 from fastapi import (
     APIRouter,
     Depends,
     Query,
+    Form,
+    UploadFile,
+    File,
 )
 from sqlalchemy.orm import Session
 from typing import Optional
 from app.api.deps import get_db
 from app.features.pkrt.schema import (
     PkrtCreate,
-    PkrtUpsert,
+    PkrtUpsertSummary,
     PkrtResponse,
     PkrtAggregatorResponse,
 )
@@ -192,23 +196,14 @@ def get_aggregated_data(
 # =====================================
 # Upsert Data
 # =====================================
-@router.post("/upsert", response_model=PkrtResponse)
-def upsert_pkrt(
-    data: PkrtUpsert,
+@router.post("/upsert", response_model=PkrtUpsertSummary)
+async def upsert_pkrt(
+    file: UploadFile = File(...),
+    kode_wilayah: str = Form(...),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    return service.upsert_pkrt(
-        db,
-        data.kode_wilayah,
-        data.kode,
-        data.deskripsi,
-        data.satuan,
-        data.konversi,
-        data.periode,
-        data.nilai,
-    )
-
+    return await service.upsert_pkrt_from_file(db, file, kode_wilayah)
 
 # =====================================
 # Delete Data

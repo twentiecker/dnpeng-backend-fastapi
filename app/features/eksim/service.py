@@ -1,3 +1,10 @@
+# Catatan: import tambahan untuk membaca file Excel di memori (BytesIO), menerima UploadFile, memvalidasi setiap baris menggunakan EksimCreate, dan memvalidasi kode_wilayah ke MasterWilayah
+from io import BytesIO
+import pandas as pd
+from fastapi import UploadFile
+from pydantic import ValidationError
+from app.features.eksim.schema import EksimCreate
+from app.models.master_wilayah import MasterWilayah
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
@@ -49,33 +56,156 @@ def add_eksim(
         )
 
 
-def upsert_eksim(
-    db: Session,
-    kode_wilayah: str,
-    kode: str,
-    deskripsi: str,
-    satuan: str,
-    konversi: str,
-    periode: str,
-    nilai: float,
-):
-    try:
-        tahun, freq, period = parse_periode(periode)
-    except ValueError as e:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+# Catatan: daftar kolom wajib dan nama sheet sesuai struktur file Excel modul Eksim ('Bulanan')
+REQUIRED_COLUMNS = {"Kode", "Deskripsi", "Satuan", "Konversi"}
+TARGET_SHEETS = ["Bulanan"]
 
-    data = Eksim(
-        kode_wilayah=kode_wilayah,
-        kode=kode,
-        deskripsi=deskripsi,
-        satuan=satuan,
-        konversi=konversi,
-        tahun=tahun,
-        freq=freq,
-        period=period,
-        nilai=nilai,
+
+# Catatan: menggantikan fungsi upsert single-object menjadi pemrosesan batch file Excel
+# dengan mempertahankan validasi schema (EksimCreate) dan transaksi atomik (commit/rollback)
+async def upsert_eksim_from_file(
+    db: Session,
+    file: UploadFile,
+    kode_wilayah: str = "00",
+):
+    # Catatan: validasi format ekstensi file sebelum dibaca ke memori
+    if not file.filename or not file.filename.lower().endswith((".xlsx", ".xls")):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Format file harus berupa Excel (.xlsx atau .xls)",
+        )
+
+    # Catatan: validasi kode_wilayah ke master_wilayah agar kode yang tidak terdaftar
+    # mengembalikan 400 Bad Request yang jelas, bukan 500 ForeignKeyViolation dari database
+    wilayah = (
+        db.query(MasterWilayah)
+        .filter(MasterWilayah.kode_wilayah == kode_wilayah)
+        .first()
     )
-    return repo.upsert_eksim(db, data)
+    if not wilayah:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"kode_wilayah '{kode_wilayah}' tidak ditemukan di master_wilayah",
+        )
+
+    content = await file.read()
+    try:
+        excel_file = pd.ExcelFile(BytesIO(content))
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"File Excel tidak dapat dibaca: {str(e)}",
+        )
+
+    sheets_to_read = [s for s in TARGET_SHEETS if s in excel_file.sheet_names]
+    if not sheets_to_read:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Sheet tidak ditemukan. Sheet yang diharapkan: {TARGET_SHEETS}",
+        )
+
+    inserted = 0
+    updated = 0
+    skipped = 0
+
+    try:
+        for sheet in sheets_to_read:
+            df = pd.read_excel(excel_file, sheet_name=sheet)
+            missing_cols = REQUIRED_COLUMNS - set(df.columns)
+            if missing_cols:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"Kolom wajib tidak ditemukan pada sheet '{sheet}': {sorted(missing_cols)}",
+                )
+
+            # Catatan: transformasi tabel dari format wide (kolom periode melebar) menjadi format long per periode
+            df_long = df.melt(
+                id_vars=["Kode", "Deskripsi", "Satuan", "Konversi"],
+                var_name="periode",
+                value_name="nilai",
+            )
+
+            for idx, row in df_long.iterrows():
+                # Catatan: seluruh akses kolom Series 'row' menggunakan satu kurung siku [...]
+                raw_nilai = row["nilai"]
+                if pd.isna(raw_nilai) or str(raw_nilai).strip() == "":
+                    nilai_val = 0.0
+                else:
+                    cleaned = str(raw_nilai).replace(",", "").strip()
+                    try:
+                        nilai_val = float(cleaned)
+                    except ValueError:
+                        raise HTTPException(
+                            status_code=status.HTTP_400_BAD_REQUEST,
+                            detail=f"Nilai tidak valid pada sheet '{sheet}' baris {idx + 2}: {raw_nilai}",
+                        )
+
+                # Catatan: sel Konversi yang kosong (NaN) dibiarkan None (null) tanpa default ke 'AVG'
+                raw_konversi = row["Konversi"]
+                konversi_val = (
+                    None
+                    if pd.isna(raw_konversi) or not str(raw_konversi).strip()
+                    else str(raw_konversi).strip()
+                )
+
+                # Catatan: mendaur ulang validator EksimCreate agar aturan validasi tiap field tetap konsisten
+                try:
+                    validated = EksimCreate(
+                        kode_wilayah=kode_wilayah,
+                        kode=str(row["Kode"]).strip(),
+                        deskripsi=str(row["Deskripsi"]).strip(),
+                        satuan=str(row["Satuan"]).strip(),
+                        konversi=konversi_val,
+                        periode=str(row["periode"]).strip(),
+                        nilai=nilai_val,
+                    )
+                except ValidationError as ve:
+                    # Catatan: gunakan ve.errors() sesuai method standar ValidationError di Pydantic v2
+                    raise HTTPException(
+                        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                        detail=f"Validasi gagal pada sheet '{sheet}' (kode={row['Kode']}, periode={row['periode']}): {ve.errors()}",
+                    )
+
+                tahun, freq, period = parse_periode(validated.periode)
+                record = Eksim(
+                    kode_wilayah=validated.kode_wilayah,
+                    kode=validated.kode,
+                    deskripsi=validated.deskripsi,
+                    satuan=validated.satuan,
+                    konversi=validated.konversi.value if validated.konversi else None,
+                    tahun=tahun,
+                    freq=freq,
+                    period=period,
+                    nilai=validated.nilai,
+                )
+
+                action = repo.upsert_eksim(db, record)
+                if action == "inserted":
+                    inserted += 1
+                elif action == "updated":
+                    updated += 1
+                else:
+                    skipped += 1
+
+        # Catatan: satu kali commit di akhir agar seluruh pemrosesan file bersifat atomik
+        db.commit()
+    except HTTPException:
+        db.rollback()
+        raise
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Gagal memproses upsert file Eksim: {str(e)}",
+        )
+
+    return {
+        "message": "Proses upsert file Eksim selesai",
+        "inserted": inserted,
+        "updated": updated,
+        "skipped": skipped,
+        "total_processed": inserted + updated + skipped,
+    }
 
 
 def get_eksim_data(
@@ -294,6 +424,12 @@ def get_quarter_data(db: Session, kode_wilayah: str, kode: str):
     data = repo.query_timeseries(db, kode_wilayah, kode)
     if not data:
         return {"kode": kode, "data": []}
+    konversi = data[0].konversi
+    if konversi not in {"SUM", "AVG", "LAST"}: # Catatan: jika konversi bernilai None (NULL) atau tidak dikenali, kembalikan 400 Bad Request
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Metode konversi tidak dikenali atau kosong: {konversi}",
+    )
     result = monthly_to_quarterly(data)
     return {"kode": kode, "data": result}
 
@@ -303,6 +439,11 @@ def get_annual_data(db: Session, kode_wilayah: str, kode: str):
     if not data:
         return {"kode": kode, "data": []}
     konversi = data[0].konversi  # ✅ ambil sekali
+    if konversi not in {"SUM", "AVG", "LAST"}: # Catatan: jika konversi bernilai None (NULL) atau tidak dikenali, kembalikan 400 Bad Request
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Metode konversi tidak dikenali atau kosong: {konversi}",
+    )
     annual = defaultdict(list)
     # grouping per tahun
     for d in data:
@@ -556,6 +697,10 @@ def get_aggregated_data(
     start = time.perf_counter()
 
     for kode, rows in grouped.items():
+        # Catatan: lewati indikator yang konversi-nya kosong (None) pada endpoint /aggregated agar indikator lain yang valid tetap tampil (200 OK)
+        if not rows or rows[0].konversi not in {"SUM", "AVG", "LAST"}:
+            continue
+
         result[kode] = {
             "indikator": build_indicator(rows),
             "series": build_series(rows),

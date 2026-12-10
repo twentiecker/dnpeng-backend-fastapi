@@ -1,14 +1,18 @@
+# Catatan: menambahkan File, Form, dan UploadFile untuk menerima unggahan file Excel via multipart/form-data
 from fastapi import (
     APIRouter,
     Depends,
+    File,
+    Form,
     Query,
+    UploadFile,
 )
 from sqlalchemy.orm import Session
 from typing import Optional
 from app.api.deps import get_db
 from app.features.pkp.schema import (
     PkpCreate,
-    PkpUpsert,
+    PkpUpsertSummary,
     PkpResponse,
     PkpAggregatorResponse,
 )
@@ -191,22 +195,15 @@ def get_aggregated_data(
     )
 
 
-@router.post("/upsert", response_model=PkpResponse)
-def upsert_pkp(
-    data: PkpUpsert,
+# Catatan: memperbarui endpoint /upsert eksisting menjadi multipart/form-data (upload file + kode_wilayah) tanpa membuat endpoint duplikat dan tetap dilindungi autentikasi get_current_user
+@router.post("/upsert", response_model=PkpUpsertSummary)
+async def upsert_pkp(
+    file: UploadFile = File(...),
+    kode_wilayah: str = Form(...),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    return service.upsert_pkp(
-        db,
-        data.kode_wilayah,
-        data.kode,
-        data.deskripsi,
-        data.satuan,
-        data.konversi,
-        data.periode,
-        data.nilai,
-    )
+    return await service.upsert_pkp_from_file(db, file, kode_wilayah)
 
 
 @router.delete("/data")

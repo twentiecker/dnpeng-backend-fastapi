@@ -2,13 +2,16 @@ from fastapi import (
     APIRouter,
     Depends,
     Query,
+    File,
+    UploadFile,
+    Form,
 )
 from sqlalchemy.orm import Session
 from typing import Optional
 from app.api.deps import get_db
 from app.features.pmtb.schema import (
     PmtbCreate,
-    PmtbUpsert,
+    PmtbUpsertSummary,
     PmtbResponse,
     PmtbAggregatorResponse,
 )
@@ -190,24 +193,16 @@ def get_aggregated_data(
         kode_wilayah,
     )
 
-
-@router.post("/upsert", response_model=PmtbResponse)
-def upsert_pmtb(
-    data: PmtbUpsert,
+# Catatan: memperbarui endpoint /upsert eksisting menjadi multipart/form-data (upload file + kode_wilayah)
+# tanpa membuat endpoint duplikat dan tetap dilindungi autentikasi get_current_user
+@router.post("/upsert", response_model=PmtbUpsertSummary)
+async def upsert_pmtb(
+    file: UploadFile = File(...),
+    kode_wilayah: str = Form(...),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    return service.upsert_pmtb(
-        db,
-        data.kode_wilayah,
-        data.kode,
-        data.deskripsi,
-        data.satuan,
-        data.konversi,
-        data.periode,
-        data.nilai,
-    )
-
+    return await service.upsert_pmtb_from_file(db, file, kode_wilayah)
 
 @router.delete("/data")
 def delete_pmtb(

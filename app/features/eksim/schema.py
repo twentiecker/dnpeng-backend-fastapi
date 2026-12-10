@@ -1,4 +1,5 @@
 from app.features.master_wilayah.schema import MiniWilayahResponse
+from typing import Optional
 from pydantic import BaseModel, field_validator
 from enum import Enum
 import re
@@ -8,6 +9,7 @@ class KonversiEnum(str, Enum):
     AVG = "AVG"
     SUM = "SUM"
     LAST = "LAST"
+    # Catatan: nilai null (None) sementara diperbolehkan untuk indikator yang tidak memiliki metode konversi
 
 
 class EksimCreate(BaseModel):
@@ -15,7 +17,7 @@ class EksimCreate(BaseModel):
     kode: str
     deskripsi: str
     satuan: str
-    konversi: KonversiEnum
+    konversi: Optional[KonversiEnum] = None # Catatan: konversi dibuat Optional (boleh null) sementara sesuai arahan evaluasi, karena sel kosong (NaN) pada Excel menandakan indikator tidak memiliki metode konversi
     periode: str
     nilai: float
 
@@ -43,6 +45,9 @@ class EksimCreate(BaseModel):
 
     @field_validator("konversi", mode="before")
     def normalize_konversi(cls, v):
+        # Catatan: menangani nilai None atau string kosong dari Excel agar tetap menjadi None tanpa memicu error .upper() sebelum validasi enum
+        if v is None or (isinstance(v, str) and not v.strip()):
+            return None
         if isinstance(v, str):
             return v.upper()
         return v
@@ -68,7 +73,8 @@ class EksimResponse(BaseModel):
     kode: str
     deskripsi: str
     satuan: str
-    konversi: str
+    # Catatan: diubah menjadi Optional[str] agar endpoint GET tidak error saat membaca baris dengan konversi NULL
+    konversi: Optional[str] = None
     periode: str
     nilai: float
     # wilayah: MiniWilayahResponse
@@ -90,7 +96,7 @@ class AggregatorIndicator(BaseModel):
     deskripsi: str
     satuan: str
     freq: str
-    konversi: str
+    konversi: Optional[str] = None
 
 
 class AggregatorSeriesGroup(BaseModel):
@@ -121,3 +127,10 @@ class EksimAggregatorResponse(BaseModel):
 
 class EksimUpsert(EksimCreate):
     pass
+
+class EksimUpsertSummary(BaseModel):
+    message: str
+    inserted: int
+    updated: int
+    skipped: int
+    total_processed: int

@@ -2,13 +2,16 @@ from fastapi import (
     APIRouter,
     Depends,
     Query,
+    File,
+    UploadFile,
+    Form,
 )
 from sqlalchemy.orm import Session
 from typing import Optional
 from app.api.deps import get_db
 from app.features.inventori.schema import (
     InventoriCreate,
-    InventoriUpsert,
+    InventoriUpsertSummary,
     InventoriResponse,
     InventoriAggregatorResponse,
 )
@@ -188,22 +191,14 @@ def get_aggregated_data(
     )
 
 
-@router.post("/upsert", response_model=InventoriResponse)
-def upsert_inventori(
-    data: InventoriUpsert,
+@router.post("/upsert", response_model=InventoriUpsertSummary)
+async def upsert_inventori(
+    file: UploadFile = File(...),
+    kode_wilayah: str = Form(...),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    return service.upsert_inventori(
-        db,
-        data.kode_wilayah,
-        data.kode,
-        data.deskripsi,
-        data.satuan,
-        data.konversi,
-        data.periode,
-        data.nilai,
-    )
+    return await service.upsert_inventori_from_file(db, file, kode_wilayah)
 
 
 @router.delete("/data")

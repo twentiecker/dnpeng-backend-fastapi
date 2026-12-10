@@ -1,3 +1,8 @@
+from io import BytesIO
+import pandas as pd
+from fastapi import UploadFile
+from pydantic import ValidationError
+from app.features.pklnprt.schema import PklnprtCreate
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
 from sqlalchemy.exc import IntegrityError
@@ -12,6 +17,7 @@ from app.services.timeseries import (
     compute_ctoc,
     compute_annual,
 )
+
 
 
 def add_pklnprt(
@@ -317,6 +323,13 @@ def get_quarter_data(db: Session, kode_wilayah: str, kode: str):
     data = repo.query_timeseries(db, kode_wilayah, kode)
     if not data:
         return {"kode": kode, "data": []}
+    # tolak dengan 400 Bad Request jika konversi kosong/tidak valid
+    konversi = data[0].konversi
+    if konversi not in {"SUM", "AVG", "LAST"}:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Metode konversi tidak dikenali atau kosong: {konversi}",
+        )
     result = monthly_to_quarterly(data)
     return {"kode": kode, "data": result}
 
@@ -326,6 +339,11 @@ def get_annual_data(db: Session, kode_wilayah: str, kode: str):
     if not data:
         return {"kode": kode, "data": []}
     konversi = data[0].konversi  # ✅ ambil sekali
+    if konversi not in {"SUM", "AVG", "LAST"}: # Catatan: jika konversi bernilai None (NULL) atau tidak dikenali, kembalikan 400 Bad Request
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Metode konversi tidak dikenali atau kosong: {konversi}",
+        )
     annual = defaultdict(list)
     # grouping per tahun
     for d in data:
@@ -599,6 +617,10 @@ def get_aggregated_data(
     start = time.perf_counter()
 
     for kode, rows in grouped.items():
+        # Catatan: lewati indikator yang konversi-nya kosong (None) pada endpoint /aggregated agar indikator lain yang valid tetap tampil (200 OK)
+        if not rows or rows[0].konversi not in {"SUM", "AVG", "LAST"}:
+            continue
+        
         result[kode] = {
             "indikator": build_indicator(rows),
             "series": build_series(rows),
@@ -620,33 +642,133 @@ def get_aggregated_data(
     }
 
 
-def upsert_pklnprt(
-    db: Session,
-    kode_wilayah: str,
-    kode: str,
-    deskripsi: str,
-    satuan: str,
-    konversi: str,
-    periode: str,
-    nilai: float,
-):
-    try:
-        tahun, freq, period = parse_periode(periode)
-    except ValueError as e:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+REQUIRED_COLUMNS = {"Kode", "Deskripsi", "Satuan", "Konversi"}
+TARGET_SHEETS = ["Nilai PKLNPRT Bulanan", "Nilai PKLNPRT Triwulanan"]
 
-    data = Pklnprt(
-        kode_wilayah=kode_wilayah,
-        kode=kode,
-        deskripsi=deskripsi,
-        satuan=satuan,
-        konversi=konversi,
-        tahun=tahun,
-        freq=freq,
-        period=period,
-        nilai=nilai,
-    )
-    return repo.upsert_pklnprt(db, data)
+
+async def upsert_pklnprt_from_file(
+    db: Session,
+    file: UploadFile,
+    kode_wilayah: str = "00",
+):
+    if not file.filename or not file.filename.lower().endswith((".xlsx", ".xls")):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Format file harus berupa Excel (.xlsx atau .xls)",
+        )
+
+    content = await file.read()
+    try:
+        excel_file = pd.ExcelFile(BytesIO(content))
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"File Excel tidak dapat dibaca: {str(e)}",
+        )
+
+    sheets_to_read = [s for s in TARGET_SHEETS if s in excel_file.sheet_names]
+    if not sheets_to_read:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Sheet tidak ditemukan. Sheet yang diharapkan: {TARGET_SHEETS}",
+        )
+
+    inserted = 0
+    updated = 0
+    skipped = 0
+
+    try:
+        for sheet in sheets_to_read:
+            df = pd.read_excel(excel_file, sheet_name=sheet)
+            missing_cols = REQUIRED_COLUMNS - set(df.columns)
+            if missing_cols:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"Kolom wajib tidak ditemukan pada sheet '{sheet}': {sorted(missing_cols)}",
+                )
+
+            df_long = df.melt(
+                id_vars=["Kode", "Deskripsi", "Satuan", "Konversi"],
+                var_name="periode",
+                value_name="nilai",
+            )
+
+            for idx, row in df_long.iterrows():
+                raw_nilai = row["nilai"]
+                if pd.isna(raw_nilai) or str(raw_nilai).strip() == "":
+                    nilai_val = 0.0
+                else:
+                    cleaned = str(raw_nilai).replace(",", "").strip()
+                    try:
+                        nilai_val = float(cleaned)
+                    except ValueError:
+                        raise HTTPException(
+                            status_code=status.HTTP_400_BAD_REQUEST,
+                            detail=f"Nilai tidak valid pada sheet '{sheet}' baris {idx + 2}: {raw_nilai}",
+                        )
+
+                raw_konversi = row["Konversi"]
+                konversi_val = (
+                    None
+                    if pd.isna(raw_konversi) or not str(raw_konversi).strip()
+                    else str(raw_konversi).strip()
+                )
+
+                try:
+                    validated = PklnprtCreate(
+                        kode_wilayah=kode_wilayah,
+                        kode=str(row["Kode"]).strip(),
+                        deskripsi=str(row["Deskripsi"]).strip(),
+                        satuan=str(row["Satuan"]).strip(),
+                        konversi=konversi_val,
+                        periode=str(row["periode"]).strip(),
+                        nilai=nilai_val,
+                    )
+                except ValidationError as ve:
+                    raise HTTPException(
+                        status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                        detail=f"Validasi gagal pada sheet '{sheet}' (kode={row['Kode']}, periode={row['periode']}): {ve.errors()}",
+                    )
+
+                tahun, freq, period = parse_periode(validated.periode)
+                record = Pklnprt(
+                    kode_wilayah=validated.kode_wilayah,
+                    kode=validated.kode,
+                    deskripsi=validated.deskripsi,
+                    satuan=validated.satuan,
+                    konversi=validated.konversi.value if validated.konversi else None,
+                    tahun=tahun,
+                    freq=freq,
+                    period=period,
+                    nilai=validated.nilai,
+                )
+
+                action = repo.upsert_pklnprt(db, record)
+                if action == "inserted":
+                    inserted += 1
+                elif action == "updated":
+                    updated += 1
+                else:
+                    skipped += 1
+
+        db.commit()
+    except HTTPException:
+        db.rollback()
+        raise
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Gagal memproses upsert file PKLNPRT: {str(e)}",
+        )
+
+    return {
+        "message": "Proses upsert file PKLNPRT selesai",
+        "inserted": inserted,
+        "updated": updated,
+        "skipped": skipped,
+        "total_processed": inserted + updated + skipped,
+    }
 
 
 def delete_pklnprt(

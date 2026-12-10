@@ -1,4 +1,5 @@
 from app.features.master_wilayah.schema import MiniWilayahResponse
+from typing import Optional #Catatan: import Optional ditambahkan untuk mendukung nilai null (None) sementara pada field konversi
 from pydantic import BaseModel, field_validator
 from enum import Enum
 import re
@@ -8,6 +9,7 @@ class KonversiEnum(str, Enum):
     AVG = "AVG"
     SUM = "SUM"
     LAST = "LAST"
+    # Catatan: nilai null (None) sementara diperbolehkan untuk indikator yang tidak memiliki metode konversi
 
 
 class PmtbCreate(BaseModel):
@@ -15,7 +17,7 @@ class PmtbCreate(BaseModel):
     kode: str
     deskripsi: str
     satuan: str
-    konversi: KonversiEnum
+    konversi: Optional[KonversiEnum] = None  #Catatan: konversi dibuat Optional (boleh null) sementara sesuai arahan evaluasi
     periode: str
     nilai: float
 
@@ -68,7 +70,7 @@ class PmtbResponse(BaseModel):
     kode: str
     deskripsi: str
     satuan: str
-    konversi: str
+    konversi: Optional[str] = None #Catatan: diubah menjadi Optional[str] agar endpoint GET tidak error saat membaca baris dengan konversi NULL
     periode: str
     nilai: float
     # wilayah: MiniWilayahResponse
@@ -90,7 +92,7 @@ class AggregatorIndicator(BaseModel):
     deskripsi: str
     satuan: str
     freq: str
-    konversi: str
+    konversi: Optional[str] = None
 
 
 class AggregatorSeriesGroup(BaseModel):
@@ -121,3 +123,11 @@ class PmtbAggregatorResponse(BaseModel):
 
 class PmtbUpsert(PmtbCreate):
     pass
+
+# Catatan: schema response baru untuk mengembalikan ringkasan hasil pemrosesan batch upsert file Excel
+class PmtbUpsertSummary(BaseModel):
+    message: str
+    inserted: int
+    updated: int
+    skipped: int
+    total_processed: int

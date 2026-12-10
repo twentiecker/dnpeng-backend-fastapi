@@ -28,7 +28,7 @@ class Pdb(Base):
     kode = Column(Integer, index=True, nullable=False)
     deskripsi = Column(String, nullable=False)
     satuan = Column(String, nullable=False)
-    konversi = Column(String, nullable=False)
+    konversi = Column(String, nullable=True)
     jenis = Column(String(4), index=True, nullable=False)
     tahun = Column(Integer, index=True, nullable=False)
     freq = Column(String(1), index=True, nullable=False)  # M / Q / Y

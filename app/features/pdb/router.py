@@ -1,12 +1,17 @@
+# Catatan: menambahkan File, Form, dan UploadFile untuk menerima unggahan file Excel via multipart/form-data
 from fastapi import (
     APIRouter,
     Depends,
     Query,
+    File,
+    Form,
+    UploadFile,
 )
 from sqlalchemy.orm import Session
 from typing import Optional
 from app.api.deps import get_db
-from app.features.pdb.schema import PdbCreate, PdbResponse, PdbUpsert
+# Catatan: mengganti PdbUpsert dengan PdbUpsertSummary sebagai response_model endpoint /upsert
+from app.features.pdb.schema import PdbCreate, PdbResponse, PdbUpsertSummary 
 from app.features.pdb import service
 from app.api.deps import get_db, get_current_user
 from app.features.pdb import service
@@ -157,23 +162,15 @@ def pdb_annual_chart(
     return service.get_annual_chart(db, kode_wilayah, kode, jenis)
 
 
-@router.post("/upsert", response_model=PdbResponse)
-def upsert_pdb(
-    data: PdbUpsert,
+# Catatan: memperbarui endpoint /upsert eksisting menjadi multipart/form-data (upload file + kode_wilayah) tanpa membuat endpoint duplikat dan tetap dilindungi autentikasi get_current_user
+@router.post("/upsert", response_model=PdbUpsertSummary)
+async def upsert_pdb(
+    file: UploadFile = File(...),
+    kode_wilayah: str = Form(...),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    return service.upsert_pdb(
-        db,
-        data.kode_wilayah,
-        data.kode,
-        data.deskripsi,
-        data.satuan,
-        data.konversi,
-        data.jenis,
-        data.periode,
-        data.nilai,
-    )
+    return await service.upsert_pdb_from_file(db, file, kode_wilayah)
 
 
 @router.delete("/data")

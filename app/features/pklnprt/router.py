@@ -1,14 +1,17 @@
 from fastapi import (
     APIRouter,
     Depends,
+    File,
+    Form,
     Query,
+    UploadFile,
 )
 from sqlalchemy.orm import Session
 from typing import Optional
 from app.api.deps import get_db
 from app.features.pklnprt.schema import (
     PklnprtCreate,
-    PklnprtUpsert,
+    PklnprtUpsertSummary,
     PklnprtResponse,
     PklnprtAggregatorResponse,
 )
@@ -188,23 +191,14 @@ def get_aggregated_data(
     )
 
 
-@router.post("/upsert", response_model=PklnprtResponse)
-def upsert_pklnprt(
-    data: PklnprtUpsert,
+@router.post("/upsert", response_model=PklnprtUpsertSummary)
+async def upsert_pklnprt(
+    file: UploadFile = File(...),
+    kode_wilayah: str = Form(...),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    return service.upsert_pklnprt(
-        db,
-        data.kode_wilayah,
-        data.kode,
-        data.deskripsi,
-        data.satuan,
-        data.konversi,
-        data.periode,
-        data.nilai,
-    )
-
+    return await service.upsert_pklnprt_from_file(db, file, kode_wilayah)
 
 @router.delete("/data")
 def delete_pklnprt(

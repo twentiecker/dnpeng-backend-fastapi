@@ -140,6 +140,9 @@ def get_pmtb_unique(
     )
 
 
+# Catatan: diperbarui untuk mengecek perubahan nilai (is_changed) sebelum melakukan UPDATE
+# dan mengembalikan status aksi ('inserted', 'updated', 'skipped') tanpa db.commit() per baris
+# agar seluruh baris dalam 1 file diproses dalam 1 transaksi atomik di layer service
 def upsert_pmtb(db: Session, data: Pmtb):
     existing = get_pmtb_unique(
         db,
@@ -150,18 +153,23 @@ def upsert_pmtb(db: Session, data: Pmtb):
         data.period,
     )
     if existing:
+        is_changed = (
+            existing.deskripsi != data.deskripsi
+            or existing.satuan != data.satuan
+            or existing.konversi != data.konversi
+            or existing.nilai != data.nilai
+        )
+        if not is_changed:
+            return "skipped"
+
         existing.deskripsi = data.deskripsi
         existing.satuan = data.satuan
         existing.konversi = data.konversi
         existing.nilai = data.nilai
-        db.commit()
-        db.refresh(existing)
-        return existing
+        return "updated"
 
     db.add(data)
-    db.commit()
-    db.refresh(data)
-    return data
+    return "inserted"
 
 
 def delete_pmtb(db: Session, obj: Pmtb):

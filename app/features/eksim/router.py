@@ -2,13 +2,17 @@ from fastapi import (
     APIRouter,
     Depends,
     Query,
+    Form,
+    File,
+    UploadFile,
+
 )
 from sqlalchemy.orm import Session
 from typing import Optional
 from app.api.deps import get_db
 from app.features.eksim.schema import (
     EksimCreate,
-    EksimUpsert,
+    EksimUpsertSummary,
     EksimResponse,
     EksimAggregatorResponse,
 )
@@ -188,22 +192,15 @@ def get_aggregated_data(
     )
 
 
-@router.post("/upsert", response_model=EksimResponse)
-def upsert_eksim(
-    data: EksimUpsert,
+# Catatan: memperbarui endpoint /upsert eksisting menjadi multipart/form-data (upload file + kode_wilayah) tanpa membuat endpoint duplikat dan tetap dilindungi autentikasi get_current_user
+@router.post("/upsert", response_model=EksimUpsertSummary)
+async def upsert_eksim(
+    file: UploadFile = File(...),
+    kode_wilayah: str = Form(...),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    return service.upsert_eksim(
-        db,
-        data.kode_wilayah,
-        data.kode,
-        data.deskripsi,
-        data.satuan,
-        data.konversi,
-        data.periode,
-        data.nilai,
-    )
+    return await service.upsert_eksim_from_file(db, file, kode_wilayah)
 
 
 @router.delete("/data")
