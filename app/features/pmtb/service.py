@@ -1,5 +1,12 @@
+from io import BytesIO
+import pandas as pd
+from app.features.pmtb.schema import PmtbCreate
+from fastapi import UploadFile
+from pydantic import ValidationError
+from app.models.master_wilayah import MasterWilayah
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
+from sqlalchemy.exc import IntegrityError
 from collections import defaultdict
 from app.models.pmtb import Pmtb
 from app.features.pmtb import repository as repo
@@ -38,7 +45,14 @@ def add_pmtb(
         period=period,
         nilai=nilai,
     )
-    return repo.create_pmtb(db, data)
+    try:
+        return repo.create_pmtb(db, data)
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Data dengan kombinasi kode_wilayah, kode, tahun, freq, dan period tersebut sudah ada.",
+        )
 
 
 def get_pmtb_data(
@@ -257,6 +271,13 @@ def get_quarter_data(db: Session, kode_wilayah: str, kode: str):
     data = repo.query_timeseries(db, kode_wilayah, kode)
     if not data:
         return {"kode": kode, "data": []}
+    # tolak dengan 400 Bad Request jika konversi kosong/tidak valid
+    konversi = data[0].konversi
+    if konversi not in {"SUM", "AVG", "LAST"}:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Metode konversi tidak dikenali atau kosong: {konversi}",
+        )
     result = monthly_to_quarterly(data)
     return {"kode": kode, "data": result}
 
@@ -266,6 +287,11 @@ def get_annual_data(db: Session, kode_wilayah: str, kode: str):
     if not data:
         return {"kode": kode, "data": []}
     konversi = data[0].konversi  # ✅ ambil sekali
+    if konversi not in {"SUM", "AVG", "LAST"}: # Catatan jika konfersi bernilai None (NULL) atau tidak dikenalil, kembalikan 400 Bad Request
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Metode konversi tidak dikenali atau kosong: {konversi}",
+        )
     annual = defaultdict(list)
     # grouping per tahun
     for d in data:
@@ -359,6 +385,165 @@ def get_annual_chart(db: Session, kode_wilayah: str, kode: str):
                 "data": nilai,
             }
         ],
+    }
+
+
+REQUIRED_COLUMNS = {"Kode", "Deskripsi", "Satuan", "Konversi"}
+TARGET_SHEET = ["Bulanan", "Triwulan"]
+
+async def upsert_pmtb_from_file(
+        db: Session,
+        file: UploadFile,
+        kode_wilayah: str = "00"
+):
+    if not file.filename or not file.filename.lower().endswith((".xlsx", ".xls")):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Format file harus berupa Excel (.xlsx atau .xls)",
+        )
+    wilayah = db.query(MasterWilayah).filter(MasterWilayah.kode_wilayah == kode_wilayah).first()
+    if not wilayah:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"kode_wilayah '{kode_wilayah}' tidak ditemukan di master_wilayah",
+        )
+
+    content = await file.read()
+    try:
+        excel_file = pd.ExcelFile(BytesIO(content))
+    except Exception as e:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"File Excel tidak dapat dibaca: {str(e)}",
+        )
+
+    sheets_to_read = [s for s in TARGET_SHEET if s in excel_file.sheet_names]
+    if not sheets_to_read:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            datail=f"Sheet tidak ditemukan. Sheet yang diharapkan: {TARGET_SHEET}",
+        )
+
+    inserted = 0 
+    updated = 0
+    skipped = 0
+
+    try:
+        for sheet in sheets_to_read:
+            df = pd.read_excel(excel_file, sheet_name=sheet)
+            missing_cols = REQUIRED_COLUMNS - set(df.columns)
+            if missing_cols:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"Kolom Wajib tidak ditemukan pada sheet '{sheet}': {sorted(missing_cols)}",
+                )
+            df_long = df.melt(
+                id_vars=["Kode", "Deskripsi", "Satuan", "Konversi"],
+                var_name="periode",
+                value_name="nilai",
+            )
+
+            for idx, row in df_long.iterrows():
+                raw_nilai = row["nilai"]
+                if pd.isna(raw_nilai) or str (raw_nilai).strip() == "":
+                    nilai_val == 0.0
+                else:
+                    cleaned = str(raw_nilai).replace(",", "").strip()
+                    try:
+                        nilai_val = float(cleaned)
+                    except ValueError:
+                        raise HTTPException(
+                            status_code=status.HTTP_400_BAD_REQUEST,
+                            detail=f"Nilai tidak valid pada sheet '{sheet}' barus {idx + 2}: {raw_nilai}",
+                        )
+                raw_konversi = row["Konversi"]
+                konversi_val = (
+                    None
+                    if pd.isna(raw_konversi) or not str(raw_konversi).strip()
+                    else str(raw_konversi).strip()
+                )
+
+                try:
+                    validated = PmtbCreate(
+                        kode_wilayah=kode_wilayah,
+                        kode=str(row["Kode"]).strip(),
+                        deskripsi=str(row["Deskripsi"]).strip(),
+                        satuan=str(row["Satuan"]).strip(),
+                        konversi=konversi_val,
+                        periode=str(row["periode"]).strip(),
+                        nilai=nilai_val,
+                    )
+                except ValidationError as ve:
+                    raise HTTPException(
+                        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                        detail=f"Validasi gagal pada sheet '{sheet}' (kode={row['Kode']}, periode={row['periode']}): {ve.errors()}",
+                    )
+
+                tahun, freq, period = parse_periode(validated.periode)
+                record = Pmtb(
+                    kode_wilayah=validated.kode_wilayah,
+                    kode=validated.kode,
+                    deskripsi=validated.deskripsi,
+                    satuan=validated.satuan,
+                    konversi=validated.konversi.value if validated.konversi else None,
+                    tahun= tahun,
+                    freq=freq,
+                    period=period,
+                    nilai=validated.nilai,
+                )
+
+                action = repo.upsert_pmtb(db, record)
+                if action == "inserted":
+                    inserted += 1
+                elif action == "updated":
+                    updated += 1
+                else:
+                    skipped += 1
+
+        db.commit()
+    except HTTPException:
+        db.rollback()
+        raise
+    except Exception as e:
+        db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=f"Gagal memproses upsert file PMTB: {str(e)}",
+        )
+
+    return {
+        "message": "Proses upsert file PMTB selesai",
+        "inserted": inserted,
+        "updated": updated,
+        "skipped": skipped,
+        "total_processed": inserted + updated + skipped,
+    }
+
+def delete_pmtb(
+    db: Session,
+    kode_wilayah: str,
+    kode: str,
+    periode: str,
+):
+    try:
+        tahun, freq, period = parse_periode(periode)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
+
+    existing = repo.get_pmtb_unique(db, kode_wilayah, kode, tahun, freq, period)
+    if not existing:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Data PMTB dengan kombinasi kode_wilayah, kode, dan periode tersebut tidak ditemukan.",
+        )
+
+    deskripsi = existing.deskripsi
+    repo.delete_pmtb(db, existing)
+    return {
+        "message": f"Data PMTB ({deskripsi}) berhasil dihapus",
+        "kode_wilayah": kode_wilayah,
+        "kode": kode,
+        "periode": periode,
     }
 
 

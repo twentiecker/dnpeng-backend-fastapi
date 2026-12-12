@@ -1,4 +1,5 @@
 from app.features.master_wilayah.schema import MiniWilayahResponse
+from typing import Optional
 from pydantic import BaseModel, field_validator
 from enum import Enum
 import re
@@ -8,6 +9,7 @@ class KonversiEnum(str, Enum):
     AVG = "AVG"
     SUM = "SUM"
     LAST = "LAST"
+    # Catatan: nilai null (None) sementara diperbolehkan untuk indikator yang tidak memiliki metode konversi
 
 
 class PkpCreate(BaseModel):
@@ -15,7 +17,7 @@ class PkpCreate(BaseModel):
     kode: str
     deskripsi: str
     satuan: str
-    konversi: KonversiEnum
+    konversi: Optional[KonversiEnum] = None #konversi dibuat Optional (boleh null) sementara sesuai arahan evaluasi
     periode: str
     nilai: float
 
@@ -68,12 +70,16 @@ class PkpResponse(BaseModel):
     kode: str
     deskripsi: str
     satuan: str
-    konversi: str
+    konversi: Optional[str] = None
     periode: str
     nilai: float
 
     class Config:
         from_attributes = True
+
+
+class PkpUpsert(PkpCreate):
+    pass
 
 
 # ======================================================
@@ -89,7 +95,7 @@ class AggregatorIndicator(BaseModel):
     deskripsi: str
     satuan: str
     freq: str
-    konversi: str
+    konversi: Optional[str] = None
 
 
 class AggregatorSeriesGroup(BaseModel):
@@ -116,3 +122,10 @@ class AggregatorItem(BaseModel):
 
 class PkpAggregatorResponse(BaseModel):
     data: dict[str, AggregatorItem]
+
+class PkpUpsertSummary(BaseModel):
+    message: str
+    inserted: int
+    updated: int
+    skipped: int
+    total_processed: int

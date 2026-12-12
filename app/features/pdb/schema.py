@@ -1,4 +1,5 @@
 from app.features.master_wilayah.schema import MiniWilayahResponse
+from typing import Optional # Catatan: import Optional ditambahkan untuk mendukung nilai null (None) sementara pada field konversi
 from pydantic import BaseModel, field_validator
 import re
 
@@ -8,7 +9,7 @@ class PdbCreate(BaseModel):
     kode: int
     deskripsi: str
     satuan: str
-    konversi: str
+    konversi: Optional[str] = None # Catatan: konversi dibuat Optional (boleh null) sementara sesuai arahan evaluasi, karena file Excel PDB tidak memiliki kolom Konversi
     jenis: str
     periode: str
     nilai: float
@@ -54,11 +55,23 @@ class PdbResponse(BaseModel):
     kode: int
     deskripsi: str
     satuan: str
-    konversi: str
+    konversi: Optional[str] = None  # Catatan: diubah menjadi Optional[str] agar endpoint GET tidak error saat membaca baris dengan konversi NULL
     jenis: str
     periode: str
     nilai: float
     # wilayah: MiniWilayahResponse
 
-    class Config:
-        from_attributes = True
+
+class Config:
+    from_attributes = True
+
+
+class PdbUpsert(PdbCreate):
+    pass
+
+class PdbUpsertSummary(BaseModel):
+    message: str
+    inserted: int
+    updated: int
+    skipped: int
+    total_processed: int

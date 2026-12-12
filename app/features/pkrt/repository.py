@@ -123,3 +123,58 @@ def get_latest(db: Session, kode_wilayah: str):
         .all()
     )
     return data
+
+
+def get_pkrt_unique(
+    db: Session,
+    kode_wilayah: str,
+    kode: str,
+    tahun: int,
+    freq: str,
+    period: int,
+):
+    return (
+        db.query(Pkrt)
+        .filter(
+            Pkrt.kode_wilayah == kode_wilayah,
+            Pkrt.kode == kode,
+            Pkrt.tahun == tahun,
+            Pkrt.freq == freq,
+            Pkrt.period == period,
+        )
+        .first()
+    )
+
+
+def upsert_pkrt(db: Session, data: Pkrt):
+    existing = get_pkrt_unique(
+        db,
+        data.kode_wilayah,
+        data.kode,
+        data.tahun,
+        data.freq,
+        data.period,
+    )
+    if existing:
+        is_changed = (
+            existing.deskripsi != data.deskripsi
+            or existing.satuan != data.satuan
+            or existing.konversi != data.konversi
+            or existing.nilai != data.nilai
+        )
+        if not is_changed:
+            return "skipped"
+
+        existing.deskripsi = data.deskripsi
+        existing.satuan = data.satuan
+        existing.konversi = data.konversi
+        existing.nilai = data.nilai
+        return "updated"
+
+    db.add(data)
+    return "inserted"
+
+
+def delete_pkrt(db: Session, obj: Pkrt):
+    db.delete(obj)
+    db.commit()

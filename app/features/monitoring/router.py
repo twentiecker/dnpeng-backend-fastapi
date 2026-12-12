@@ -19,7 +19,6 @@ from app.features.monitoring.schema import (
 
 from app.features.monitoring import service
 
-
 router = APIRouter()
 
 

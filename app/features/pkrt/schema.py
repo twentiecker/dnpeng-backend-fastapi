@@ -1,4 +1,5 @@
 from pydantic import BaseModel, field_validator
+from typing import Optional
 from enum import Enum
 import re
 
@@ -7,6 +8,7 @@ class KonversiEnum(str, Enum):
     AVG = "AVG"
     SUM = "SUM"
     LAST = "LAST"
+    # Catatan: konversi dibuat Optional (boleh null) sementara untuk mengakomodasi data Excel tanpa konversi
 
 
 class PkrtCreate(BaseModel):
@@ -14,7 +16,8 @@ class PkrtCreate(BaseModel):
     kode: str
     deskripsi: str
     satuan: str
-    konversi: KonversiEnum
+    konversi: Optional[KonversiEnum] = None
+    # Catatan: konversi dibuat Optional (boleh null) sementara sesuai arahan evaluasi
     periode: str
     nilai: float
 
@@ -67,7 +70,7 @@ class PkrtResponse(BaseModel):
     kode: str
     deskripsi: str
     satuan: str
-    konversi: str
+    konversi: Optional[str] = None
     periode: str
     nilai: float
 
@@ -88,7 +91,7 @@ class AggregatorIndicator(BaseModel):
     deskripsi: str
     satuan: str
     freq: str
-    konversi: str
+    konversi: Optional[str] = None # Catatan: diubah menjadi Optional[str] agar serialisasi response aggregator mendukung nilai konversi NULL
 
 
 class AggregatorSeriesGroup(BaseModel):
@@ -115,3 +118,14 @@ class AggregatorItem(BaseModel):
 
 class PkrtAggregatorResponse(BaseModel):
     data: dict[str, AggregatorItem]
+
+
+class PkrtUpsert(PkrtCreate):
+    pass
+
+class PkrtUpsertSummary(BaseModel):
+    message: str
+    inserted: int
+    updated: int
+    skipped: int
+    total_processed: int

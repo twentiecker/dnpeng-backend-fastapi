@@ -18,7 +18,7 @@ def create_pdb(db: Session, data: Pdb):
 def filter_pdb(
     db: Session,
     kode_wilayah: str,
-    kode: int | None = None,
+    kode: str | None = None,
     jenis: str | None = None,
     tahun: int | None = None,
     freq: str | None = None,
@@ -85,7 +85,7 @@ def get_pdb_by_periode(
 def query_timeseries(
     db: Session,
     kode_wilayah: str,
-    kode: int,
+    kode: str,
     jenis: str | None = None,
     start_year: str | None = None,
     end_year: str | None = None,
@@ -148,3 +148,62 @@ def get_latest(db: Session, kode_wilayah: str, jenis: str | None = None):
         .all()
     )
     return data
+
+
+def get_pdb_unique(
+    db: Session,
+    kode_wilayah: str,
+    kode: int,
+    jenis: str,
+    tahun: int,
+    freq: str,
+    period: int,
+):
+    return (
+        db.query(Pdb)
+        .filter(
+            Pdb.kode_wilayah == kode_wilayah,
+            Pdb.kode == kode,
+            Pdb.jenis == jenis,
+            Pdb.tahun == tahun,
+            Pdb.freq == freq,
+            Pdb.period == period,
+        )
+        .first()
+    )
+
+
+# Catatan: diperbarui untuk mengecek perubahan nilai (is_changed) sebelum melakukan UPDATE dan mengembalikan status aksi ('inserted', 'updated', 'skipped') tanpa db.commit() per baris agar seluruh baris dalam 1 file diproses dalam 1 transaksi atomik di layer service
+def upsert_pdb(db: Session, data: Pdb) -> str:
+    existing = get_pdb_unique(
+        db,
+        data.kode_wilayah,
+        data.kode,
+        data.jenis,
+        data.tahun,
+        data.freq,
+        data.period,
+    )
+    if existing:
+        is_changed = (
+            existing.deskripsi != data.deskripsi
+            or existing.satuan != data.satuan
+            or existing.konversi != data.konversi
+            or existing.nilai != data.nilai
+        )
+        if not is_changed:
+            return "skipped"
+
+        existing.deskripsi = data.deskripsi
+        existing.satuan = data.satuan
+        existing.konversi = data.konversi
+        existing.nilai = data.nilai
+        return "updated"
+
+    db.add(data)
+    return "inserted"
+
+
+def delete_pdb(db: Session, obj: Pdb):
+    db.delete(obj)
+    db.commit()
