@@ -1,5 +1,5 @@
-from pydantic import BaseModel, field_validator
-from typing import Optional
+from pydantic import BaseModel, field_validator, BeforeValidator # Catatan : Menambahkan BeforeValidator untuk menjalankan normalisasi sebelum pengecekan enum
+from typing import Annotated, Any # Catatan : Menambahkan tipe Annotated untuk membuat tipe kustom & Any untuk parameter input mentah (mode="before")
 from enum import Enum
 import re
 
@@ -8,8 +8,19 @@ class KonversiEnum(str, Enum):
     AVG = "AVG"
     SUM = "SUM"
     LAST = "LAST"
-    # Catatan: nilai null (None) sementara diperbolehkan untuk indikator yang tidak memiliki metode konversi
+    NONE = "NONE" # Catatan: menambahkan opsi default/fallback untuk indikator tanpa konversi atau nilai di luar AVG/SUM/LAST
 
+# Catatan : menambahkan helper normalisasi agar input kosong (None/"") maupun nilai di luar enum utama otomatis menjadi KonversiEnum.NONE
+def _normalize_konversi_value(v: Any) -> KonversiEnum:
+    if v is None:
+        return KonversiEnum.NONE
+    val = str(v).strip().upper()
+    if val in {"AVG", "SUM", "LAST"}:
+        return KonversiEnum(val)
+    return KonversiEnum.NONE
+
+# Catatan: menambahkan tipe kostum dengan BeforeValidator agar normalisasi konversi otomatis berjalan di semua schema yang memakainya
+NormalizedKonversi = Annotated[KonversiEnum, BeforeValidator(_normalize_konversi_value)]
 
 
 class PklnprtCreate(BaseModel):
@@ -17,8 +28,7 @@ class PklnprtCreate(BaseModel):
     kode: str
     deskripsi: str
     satuan: str
-    # Catatan: konversi dibuat Optional (boleh null) sementara untuk mengakomodasi data Excel tanpa konversi
-    konversi: Optional[KonversiEnum] = None
+    konversi: NormalizedKonversi = KonversiEnum.NONE # Diubah: wajib terisi sesuai DB NOT NULL dengan tipe NormalizedKonversi dan default KonversiEnum.NONE
     periode: str
     nilai: float
 
@@ -44,11 +54,15 @@ class PklnprtCreate(BaseModel):
             raise ValueError("satuan hanya boleh huruf, angka, spasi, /, %")
         return v
 
-    @field_validator("konversi", mode="before")
-    def normalize_konversi(cls, v):
-        if isinstance(v, str):
-            return v.upper()
-        return v
+    # Dinonaktifkan: validator lama digantikan oleh tipe NormalizedKonversi
+    # @field_validator("konversi", mode="before")
+    # def normalize_konversi(cls, v):
+    #     # Catatan: menangani nilai None atau string kosong dari Excel agar tetap menjadi None
+    #     if v is None or (isinstance(v, str) and not v.strip()):
+    #         return None
+    #     if isinstance(v, str):
+    #         return v.upper()
+    #     return v
 
     @field_validator("periode")
     def validate_periode(cls, v):
@@ -71,7 +85,7 @@ class PklnprtResponse(BaseModel):
     kode: str
     deskripsi: str
     satuan: str
-    konversi: Optional[str] = None
+    konversi: NormalizedKonversi = KonversiEnum.NONE # Catatan : Di ubahmenggunakan NormalizedKonversi agar data lama di DB tetap aman saat serialisasi response
     periode: str
     nilai: float
 
@@ -92,7 +106,7 @@ class AggregatorIndicator(BaseModel):
     deskripsi: str
     satuan: str
     freq: str
-    konversi: Optional[str] = None
+    konversi: NormalizedKonversi = KonversiEnum.NONE # Catatan : di ubah menggunakan NormalizedKonversi agar serialisasi response aggregator tetap aman
 
 
 class AggregatorSeriesGroup(BaseModel):

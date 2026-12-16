@@ -1,6 +1,6 @@
 from app.features.master_wilayah.schema import MiniWilayahResponse
-from typing import Optional #Catatan: import Optional ditambahkan untuk mendukung nilai null (None) sementara pada field konversi
-from pydantic import BaseModel, field_validator
+from typing import Annotated, Any # Catatan : Menambahkan tipe Annotated untuk membuat tipe kustom & Any untuk parameter input mentah (mode="before")
+from pydantic import BaseModel, field_validator, BeforeValidator # Catatan : menambahkan tipe kustom dengan BeforeValidator agar normalisasi konversi otomatis berjalan di semua schema yang memakainya
 from enum import Enum
 import re
 
@@ -9,7 +9,19 @@ class KonversiEnum(str, Enum):
     AVG = "AVG"
     SUM = "SUM"
     LAST = "LAST"
-    # Catatan: nilai null (None) sementara diperbolehkan untuk indikator yang tidak memiliki metode konversi
+    NONE = "NONE" # Catatan: menambahkan opsi default/fallback untuk indikator tanpa konversi atau nilai di luar AVG/SUM/LAST
+
+# Catatan : menambahkan helper normalisasi agar input kosong (None/"") maupun nilai di luar enum utama otomatis menjadi KonversiEnum.NONE
+def _normalize_konversi_value(v: Any) -> KonversiEnum:
+    if v is None:
+        return KonversiEnum.NONE
+    val = str(v).strip().upper()
+    if val in {"AVG", "SUM", "LAST"}:
+        return KonversiEnum(val)
+    return KonversiEnum.NONE
+
+# Catatan : menambahkan tipe kustom dengan BeforeValidator agar normalisasi konversi otomatis berjalan di semua schema yang memakainya
+NormalizedKonversi = Annotated[KonversiEnum, BeforeValidator(_normalize_konversi_value)]
 
 
 class PmtbCreate(BaseModel):
@@ -17,7 +29,7 @@ class PmtbCreate(BaseModel):
     kode: str
     deskripsi: str
     satuan: str
-    konversi: Optional[KonversiEnum] = None  #Catatan: konversi dibuat Optional (boleh null) sementara sesuai arahan evaluasi
+    konversi: NormalizedKonversi = KonversiEnum.NONE
     periode: str
     nilai: float
 
@@ -70,8 +82,7 @@ class PmtbResponse(BaseModel):
     kode: str
     deskripsi: str
     satuan: str
-    konversi: Optional[str] = None #Catatan: diubah menjadi Optional[str] agar endpoint GET tidak error saat membaca baris dengan konversi NULL
-    periode: str
+    konversi: NormalizedKonversi = KonversiEnum.NONE
     nilai: float
     # wilayah: MiniWilayahResponse
 
@@ -92,7 +103,7 @@ class AggregatorIndicator(BaseModel):
     deskripsi: str
     satuan: str
     freq: str
-    konversi: Optional[str] = None
+    konversi: NormalizedKonversi = KonversiEnum.NONE
 
 
 class AggregatorSeriesGroup(BaseModel):
