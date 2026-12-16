@@ -125,11 +125,28 @@ def delete_by_year(db: Session, tahun: int):
     return deleted_rows
 
 
-def get_monitoring_progress(db, group_by, triwulan):
-    sql = build_monitoring_progress_query(group_by, triwulan)
-    result = db.execute(text(sql))
+def get_monitoring_progress(db, group_by, triwulan, tahun=None):
+    sql = build_monitoring_progress_query(group_by, triwulan, tahun)
+    params = {}
+    if tahun is not None:
+        params["tahun"] = tahun
+    if triwulan is not None:
+        params["bulan_awal"] = (triwulan - 1) * 3 + 1
+        params["bulan_akhir"] = triwulan * 3
+    result = db.execute(text(sql), params)
     return result.mappings().all()
 
 
-def get_monitoring_chart(db, group_by, triwulan):
-    return get_monitoring_progress(db, group_by, triwulan)
+def get_monitoring_chart(db, group_by, triwulan, tahun=None):
+    return get_monitoring_progress(db, group_by, triwulan, tahun)
+
+
+def get_monitoring_years(db: Session):
+    rows = (
+        db.query(Monitoring.tahun)
+        .filter(Monitoring.tahun.between(1, 9999))
+        .distinct()
+        .order_by(Monitoring.tahun)
+        .all()
+    )
+    return [row.tahun for row in rows]

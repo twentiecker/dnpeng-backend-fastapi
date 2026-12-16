@@ -5,6 +5,7 @@ from fastapi import (
     UploadFile,
     File,
     Form,
+    HTTPException,
 )
 from sqlalchemy.orm import Session
 from typing import Optional, List
@@ -22,6 +23,28 @@ from app.features.monitoring import service
 
 router = APIRouter(dependencies=[Depends(get_current_user)])
 require_monitoring_admin = require_role("admin")
+PROGRESS_GROUP_COLUMNS = {
+    "komponen",
+    "no",
+    "nama_data",
+    "internal_external",
+    "pjk_neraca",
+    "penanggung_jawab",
+    "tahun",
+    "bulan",
+    "freq",
+}
+
+
+def progress_group_columns(group_by: str = Query(...)) -> list[str]:
+    columns = [column.strip() for column in group_by.split(",")]
+    if any(column not in PROGRESS_GROUP_COLUMNS for column in columns) or len(
+        set(columns)
+    ) != len(columns):
+        raise HTTPException(
+            status_code=422, detail="Kolom group_by tidak valid atau berulang"
+        )
+    return columns
 
 
 # =====================================
@@ -90,20 +113,31 @@ def delete_by_year(tahun: int, db: Session = Depends(get_db)):
 # PROGRESS
 # =====================================
 @router.get("/progress")
-def progress(group_by: str, triwulan: int = None, db: Session = Depends(get_db)):
-    cols = group_by.split(",")
-    data = service.get_progress_service(db, cols, triwulan)
-    return data
+def progress(
+    group_by: list[str] = Depends(progress_group_columns),
+    triwulan: Optional[int] = Query(None, ge=1, le=4),
+    tahun: Optional[int] = Query(None, ge=1, le=9999),
+    db: Session = Depends(get_db),
+):
+    return service.get_progress_service(db, group_by, triwulan, tahun)
 
 
 # =====================================
 # CHART PROGRESS
 # =====================================
 @router.get("/chart")
-def chart(group_by: str, triwulan: int = None, db: Session = Depends(get_db)):
-    cols = group_by.split(",")
-    data = service.get_chart_service(db, cols, triwulan)
-    return data
+def chart(
+    group_by: list[str] = Depends(progress_group_columns),
+    triwulan: Optional[int] = Query(None, ge=1, le=4),
+    tahun: Optional[int] = Query(None, ge=1, le=9999),
+    db: Session = Depends(get_db),
+):
+    return service.get_chart_service(db, group_by, triwulan, tahun)
+
+
+@router.get("/years", response_model=list[int])
+def years(db: Session = Depends(get_db)):
+    return service.get_monitoring_years(db)
 
 
 # =====================================

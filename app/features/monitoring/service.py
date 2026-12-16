@@ -138,17 +138,21 @@ def format_progress_data(rows, group_by_cols):
     return result
 
 
-def get_progress_service(db, group_by, triwulan):
-    data = repo.get_monitoring_progress(db, group_by, triwulan)
+def get_progress_service(db, group_by, triwulan, tahun=None):
+    data = repo.get_monitoring_progress(db, group_by, triwulan, tahun)
     return format_progress_data(data, group_by)
 
 
 # ======================================
 # CHART PROGRESS DATA BY FIELD
 # ======================================
-def get_chart_service(db, group_by, triwulan):
-    rows = repo.get_monitoring_chart(db, group_by, triwulan)
+def get_chart_service(db, group_by, triwulan, tahun=None):
+    rows = repo.get_monitoring_chart(db, group_by, triwulan, tahun)
     return format_chart_data(rows, group_by)
+
+
+def get_monitoring_years(db: Session):
+    return repo.get_monitoring_years(db)
 
 
 # ======================================

@@ -70,7 +70,7 @@ def parse_monitoring_excel(file, filename: str, uploaded_by: str):
     return rows
 
 
-def build_monitoring_progress_query(group_by_cols: list[str], triwulan=None):
+def build_monitoring_progress_query(group_by_cols: list[str], triwulan=None, tahun=None):
 
     cols = ", ".join(group_by_cols)
 
@@ -84,31 +84,13 @@ def build_monitoring_progress_query(group_by_cols: list[str], triwulan=None):
     # DINAMIS WHERE
     # =========================
 
-    where_clause = ""
-
-    if triwulan == 1:
-        bulan_list = "1,2,3"
-    elif triwulan == 2:
-        bulan_list = "4,5,6"
-    elif triwulan == 3:
-        bulan_list = "7,8,9"
-    elif triwulan == 4:
-        bulan_list = "10,11,12"
-    else:
-        bulan_list = ""
-
-    if triwulan:
-        where_clause = f"""
-    WHERE (
-        LOWER(freq) = 'annual'
-        AND bulan IN ({bulan_list})
-        AND COALESCE(nilai,0) > 0
-    )
-    OR (
-        LOWER(freq) <> 'annual'
-        AND bulan IN ({bulan_list})
-    )
-    """
+    conditions = []
+    if tahun is not None:
+        conditions.append("tahun = :tahun")
+    if triwulan is not None:
+        conditions.append("bulan BETWEEN :bulan_awal AND :bulan_akhir")
+        conditions.append("(LOWER(freq) <> 'annual' OR COALESCE(nilai, 0) > 0)")
+    where_clause = "WHERE " + " AND ".join(conditions) if conditions else ""
 
     # ORDER BY
     order_by = ", ".join(group_by_cols)
