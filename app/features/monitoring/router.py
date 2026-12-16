@@ -19,6 +19,7 @@ from app.features.monitoring.schema import (
 )
 
 from app.features.monitoring import service
+from app.features.monitoring.utils import MonitoringExcelError
 
 
 router = APIRouter(dependencies=[Depends(get_current_user)])
@@ -56,7 +57,13 @@ def upload_excel(
     uploaded_by: str = Form(...),
     db: Session = Depends(get_db),
 ):
-    return service.upload_monitoring_excel(db=db, file=file, uploaded_by=uploaded_by)
+    try:
+        return service.upload_monitoring_excel(db=db, file=file, uploaded_by=uploaded_by)
+    except MonitoringExcelError as exc:
+        raise HTTPException(
+            status_code=exc.status_code,
+            detail={"message": str(exc), "errors": exc.errors},
+        ) from exc
 
 
 # =====================================

@@ -1,4 +1,12 @@
+from decimal import Decimal, InvalidOperation
+from xml.etree.ElementTree import ParseError, iterparse
+from zipfile import BadZipFile
+
 import pandas as pd
+from openpyxl import load_workbook
+from openpyxl.utils.cell import coordinate_to_tuple, get_column_letter
+from openpyxl.utils.exceptions import InvalidFileException
+from openpyxl.xml.constants import SHEET_MAIN_NS
 
 MONTH_MAP = {
     "JAN": 1,
@@ -16,57 +24,195 @@ MONTH_MAP = {
 }
 
 
-def parse_monitoring_excel(file, filename: str, uploaded_by: str):
+INTEGER_COLUMNS = ("NO", "JUMLAH DATA", "JUMLAH DATUM", "TAHUN")
+TEXT_LIMITS = {"KOMPONEN": 100, "INTERNAL/EXTERNAL": 30, "PJK/ NERACA": 30}
+REQUIRED_COLUMNS = ("KOMPONEN", "NAMA DATA", *INTEGER_COLUMNS, "FREQ")
+FREQUENCIES = {"MONTHLY", "QUARTERLY", "ANNUAL"}
+MONTHLY_VALUE_LIMIT = Decimal("1e18")
+TEMPLATE_COLUMNS = set(REQUIRED_COLUMNS) | MONTH_MAP.keys() | TEXT_LIMITS.keys() | {
+    "PENANGGUNG JAWAB DATA", "KETERANGAN",
+}
 
-    df = pd.read_excel(file, sheet_name=0)
 
-    # rapikan nama kolom
-    df.columns = [str(col).strip().upper() for col in df.columns]
+class MonitoringExcelError(ValueError):
+    def __init__(self, message, errors=None, *, status_code=422):
+        super().__init__(message)
+        self.errors = errors or []
+        self.status_code = status_code
 
-    # buang row kosong total
-    df = df.dropna(how="all")
 
-    # skip header duplikat di tengah
-    df = df[df["KOMPONEN"] != "KOMPONEN"]
+def excel_issue(row, column, message):
+    return {"row": row, "column": column, "message": message}
 
-    # forward fill komponen
-    df["KOMPONEN"] = df["KOMPONEN"].ffill()
 
-    rows = []
+def excel_number(value):
+    try:
+        number = Decimal(str(value))
+    except InvalidOperation:
+        return None
+    return number if number.is_finite() else None
 
-    for _, row in df.iterrows():
 
-        for month_name, month_num in MONTH_MAP.items():
-
-            if month_name not in df.columns:
+def _uncalculated_formula_cells(worksheet):
+    ns = f"{{{SHEET_MAIN_NS}}}"
+    missing = set()
+    row_number = 0
+    # The data-only reader exposes both an empty cell and a missing formula result as None.
+    with worksheet._get_source() as source:
+        for _, row in iterparse(source, events=("end",)):
+            if row.tag != f"{ns}row":
                 continue
 
-            value = row.get(month_name)
+            row_number = int(row.get("r", row_number + 1))
+            column = 0
+            for cell in row.iterfind(f"{ns}c"):
+                address = cell.get("r")
+                column = coordinate_to_tuple(address)[1] if address else column + 1
+                if cell.find(f"{ns}f") is None:
+                    continue
 
-            if pd.isna(value):
-                # continue
-                value = 0
+                cached = cell.find(f"{ns}v")
+                # An empty cached string is a valid result.
+                if cached is None or (cached.text is None and cell.get("t") != "str"):
+                    missing.add(address or f"{get_column_letter(column)}{row_number}")
+            row.clear()
+    return missing
 
-            rows.append(
-                {
-                    "komponen": row.get("KOMPONEN"),
-                    "no": int(row.get("NO")),
-                    "nama_data": row.get("NAMA DATA"),
-                    "internal_external": row.get("INTERNAL/EXTERNAL"),
-                    "pjk_neraca": row.get("PJK/ NERACA"),
-                    "penanggung_jawab": row.get("PENANGGUNG JAWAB DATA"),
-                    "jumlah_data": row.get("JUMLAH DATA"),
-                    "jumlah_datum": row.get("JUMLAH DATUM"),
-                    "bulan": month_num,
-                    "tahun": int(row.get("TAHUN")),
-                    "nilai": float(value),
-                    "freq": str(row.get("FREQ")).upper(),
-                    "keterangan": row.get("KETERANGAN"),
-                    "source_file": filename,
-                    "uploaded_by": uploaded_by,
-                }
+
+def parse_monitoring_excel(file, filename: str, uploaded_by: str):
+    try:
+        workbook = load_workbook(file, read_only=True, data_only=True, keep_links=False)
+        try:
+            worksheet = workbook.worksheets[0]
+            worksheet.reset_dimensions()
+            sheet = pd.DataFrame(
+                [float("nan") if value is None or value == "" else value for value in row]
+                for row in worksheet.values
             )
+            uncalculated_cells = _uncalculated_formula_cells(worksheet)
+        finally:
+            workbook.close()
+    except (
+        BadZipFile, InvalidFileException, ParseError, ValueError, KeyError, OSError, IndexError
+    ) as exc:
+        raise MonitoringExcelError(
+            "File tidak dapat dibaca sebagai workbook .xlsx. Simpan ulang menggunakan template Monitoring."
+        ) from exc
 
+    if sheet.empty:
+        raise MonitoringExcelError("Sheet pertama kosong.")
+
+    headers = sheet.iloc[0].map(lambda value: str(value).strip().upper())
+    column_letters = {
+        name: get_column_letter(index) for index, name in enumerate(headers, start=1)
+    }
+    months = [
+        (name, month) for name, month in MONTH_MAP.items() if name in headers.values
+    ]
+    errors = [
+        excel_issue(1, name, "Kolom wajib tidak ditemukan.")
+        for name in REQUIRED_COLUMNS
+        if name not in headers.values
+    ]
+    errors.extend(
+        excel_issue(1, name, "Nama kolom muncul lebih dari sekali.")
+        for name in dict.fromkeys(headers[headers.duplicated()])
+        if name in TEMPLATE_COLUMNS
+    )
+    if not months:
+        errors.append(
+            excel_issue(1, None, "Sertakan minimal satu kolom bulan, dari JAN hingga DES.")
+        )
+    if errors:
+        raise MonitoringExcelError("Header template Monitoring tidak valid.", errors)
+
+    data = sheet.iloc[1:].copy()
+    data.columns = headers
+    data = data.dropna(how="all")
+    data = data[data["KOMPONEN"] != "KOMPONEN"]
+    data["KOMPONEN"] = data["KOMPONEN"].ffill()
+    if data.empty:
+        raise MonitoringExcelError("Sheet pertama tidak berisi baris data Monitoring.")
+
+    rows = []
+    seen = {}
+    for index, row in data.iterrows():
+        line = index + 1
+        issue_count = len(errors)
+        for column in ("KOMPONEN", "NAMA DATA"):
+            if pd.isna(row[column]) or not str(row[column]).strip():
+                errors.append(excel_issue(line, column, "Wajib diisi."))
+        for column, limit in TEXT_LIMITS.items():
+            if column in row and not pd.isna(row[column]) and len(str(row[column])) > limit:
+                errors.append(excel_issue(line, column, f"Maksimal {limit} karakter."))
+
+        integers = {}
+        for column in INTEGER_COLUMNS:
+            number = excel_number(row[column])
+            if (
+                number is None
+                or number != number.to_integral_value()
+                or not -(2**31) <= number < 2**31
+            ):
+                errors.append(excel_issue(line, column, "Harus berupa bilangan bulat yang valid."))
+            elif column == "TAHUN" and not 1 <= number <= 9999:
+                errors.append(excel_issue(line, column, "Tahun harus berada dalam rentang 1–9999."))
+            else:
+                integers[column] = int(number)
+
+        freq = str(row["FREQ"]).strip().upper()
+        if freq not in FREQUENCIES:
+            errors.append(excel_issue(line, "FREQ", "Gunakan MONTHLY, QUARTERLY, atau ANNUAL."))
+
+        if "NO" in integers and "TAHUN" in integers and not pd.isna(row["KOMPONEN"]):
+            key = (row["KOMPONEN"], integers["NO"], integers["TAHUN"])
+            if key in seen:
+                message = f"Kombinasi KOMPONEN, NO, dan TAHUN sudah ada pada baris {seen[key]}."
+                errors.append(excel_issue(line, "NO", message))
+            else:
+                seen[key] = line
+
+        values = {}
+        for column, month in months:
+            if f"{column_letters[column]}{line}" in uncalculated_cells:
+                errors.append(
+                    excel_issue(line, column, "Hasil rumus belum tersimpan. Hitung ulang di Excel lalu simpan file.")
+                )
+                continue
+
+            raw = row[column]
+            number = Decimal(0) if pd.isna(raw) else excel_number(raw)
+            if number is None or not -MONTHLY_VALUE_LIMIT < number < MONTHLY_VALUE_LIMIT:
+                message = "Harus berupa angka yang valid atau dibiarkan kosong."
+                errors.append(excel_issue(line, column, message))
+            else:
+                values[month] = float(number)
+
+        if len(errors) != issue_count:
+            continue
+
+        metadata = {
+            "komponen": row["KOMPONEN"],
+            "no": integers["NO"],
+            "nama_data": row["NAMA DATA"],
+            "internal_external": row.get("INTERNAL/EXTERNAL"),
+            "pjk_neraca": row.get("PJK/ NERACA"),
+            "penanggung_jawab": row.get("PENANGGUNG JAWAB DATA"),
+            "jumlah_data": integers["JUMLAH DATA"],
+            "jumlah_datum": integers["JUMLAH DATUM"],
+            "tahun": integers["TAHUN"],
+            "freq": freq,
+            "keterangan": row.get("KETERANGAN"),
+            "source_file": filename,
+            "uploaded_by": uploaded_by,
+        }
+        rows.extend(
+            {**metadata, "bulan": month, "nilai": value}
+            for month, value in values.items()
+        )
+
+    if errors:
+        raise MonitoringExcelError("Periksa baris dan kolom yang ditandai pada file Monitoring.", errors)
     return rows
 
 

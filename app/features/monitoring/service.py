@@ -1,24 +1,32 @@
 from sqlalchemy.orm import Session
 from io import BytesIO
 from app.features.monitoring import repository as repo
-from app.features.monitoring.utils import parse_monitoring_excel, format_chart_data
+from app.features.monitoring.utils import (
+    MonitoringExcelError,
+    format_chart_data,
+    parse_monitoring_excel,
+)
+
+
+MAX_MONITORING_FILE_BYTES = 10 * 1024 * 1024
 
 
 # =====================================
 # UPLOAD FILE EXCEL
 # =====================================
 def upload_monitoring_excel(db, file, uploaded_by: str):
-    content = file.file.read()
+    if not (file.filename or "").lower().endswith(".xlsx"):
+        raise MonitoringExcelError("Gunakan file Excel berformat .xlsx.", status_code=415)
 
-    excel_file = BytesIO(content)
+    content = file.file.read(MAX_MONITORING_FILE_BYTES + 1)
+    if len(content) > MAX_MONITORING_FILE_BYTES:
+        raise MonitoringExcelError("Ukuran file melebihi batas 10 MiB.", status_code=413)
+    if not content:
+        raise MonitoringExcelError("File kosong. Pilih template Monitoring yang sudah diisi.")
 
     rows = parse_monitoring_excel(
-        file=excel_file, filename=file.filename, uploaded_by=uploaded_by
+        file=BytesIO(content), filename=file.filename, uploaded_by=uploaded_by
     )
-
-    if not rows:
-        return {"message": "Tidak ada data ditemukan"}
-
     repo.bulk_upsert(db, rows)
 
     return {
