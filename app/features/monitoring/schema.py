@@ -1,6 +1,12 @@
-from pydantic import BaseModel, Field
+from decimal import Decimal
 from typing import Optional
 
+from pydantic import BaseModel, Field, field_validator
+
+from app.features.monitoring.utils import (
+    normalize_internal_external,
+    round_monitoring_value,
+)
 
 # =====================================
 # BASE
@@ -35,17 +41,32 @@ class MonitoringBase(BaseModel):
     uploaded_by: Optional[str] = None
 
 
+class MonitoringWrite(MonitoringBase):
+    internal_external: str = Field(..., example="Eksternal")
+    nilai: Optional[Decimal] = Field(None, allow_inf_nan=False, example=21)
+
+    @field_validator("internal_external")
+    @classmethod
+    def validate_category(cls, value: str) -> str:
+        return normalize_internal_external(value)
+
+    @field_validator("nilai")
+    @classmethod
+    def validate_value(cls, value: Decimal | None) -> Decimal | None:
+        return round_monitoring_value(value) if value is not None else None
+
+
 # =====================================
 # CREATE
 # =====================================
-class MonitoringCreate(MonitoringBase):
+class MonitoringCreate(MonitoringWrite):
     pass
 
 
 # =====================================
 # UPDATE / UPSERT
 # =====================================
-class MonitoringUpsert(MonitoringBase):
+class MonitoringUpsert(MonitoringWrite):
     pass
 
 

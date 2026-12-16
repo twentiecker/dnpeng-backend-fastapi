@@ -1,4 +1,4 @@
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from xml.etree.ElementTree import ParseError, iterparse
 from zipfile import BadZipFile
 
@@ -25,10 +25,17 @@ MONTH_MAP = {
 
 
 INTEGER_COLUMNS = ("NO", "JUMLAH DATA", "JUMLAH DATUM", "TAHUN")
-TEXT_LIMITS = {"KOMPONEN": 100, "INTERNAL/EXTERNAL": 30, "PJK/ NERACA": 30}
-REQUIRED_COLUMNS = ("KOMPONEN", "NAMA DATA", *INTEGER_COLUMNS, "FREQ")
+CATEGORY_COLUMN = "INTERNAL/EXTERNAL"
+CATEGORY_LABELS = {"internal": "Internal", "eksternal": "Eksternal"}
+TEXT_LIMITS = {"KOMPONEN": 100, "PJK/ NERACA": 30}
+REQUIRED_COLUMNS = ("KOMPONEN", "NAMA DATA", CATEGORY_COLUMN, *INTEGER_COLUMNS, "FREQ")
 FREQUENCIES = {"MONTHLY", "QUARTERLY", "ANNUAL"}
+MONTHLY_VALUE_SCALE = Decimal("0.01")
 MONTHLY_VALUE_LIMIT = Decimal("1e18")
+MONTHLY_VALUE_RANGE_ERROR = (
+    "Nilai melebihi batas penyimpanan setelah dibulatkan ke 2 angka desimal. "
+    "Maksimal 18 digit sebelum desimal."
+)
 TEMPLATE_COLUMNS = set(REQUIRED_COLUMNS) | MONTH_MAP.keys() | TEXT_LIMITS.keys() | {
     "PENANGGUNG JAWAB DATA", "KETERANGAN",
 }
@@ -51,6 +58,28 @@ def excel_number(value):
     except InvalidOperation:
         return None
     return number if number.is_finite() else None
+
+
+def normalize_internal_external(value: str | None) -> str:
+    label = value.strip() if value is not None else ""
+    if not label:
+        raise ValueError("Wajib diisi dengan Internal atau Eksternal.")
+    if len(label) > 30:
+        raise ValueError("Maksimal 30 karakter.")
+    category = CATEGORY_LABELS.get(label.casefold())
+    if category is None:
+        raise ValueError("Gunakan Internal atau Eksternal.")
+    return category
+
+
+def round_monitoring_value(value: Decimal) -> Decimal:
+    # Check the magnitude before quantizing numbers with very large exponents.
+    if value.copy_abs() >= MONTHLY_VALUE_LIMIT:
+        raise ValueError(MONTHLY_VALUE_RANGE_ERROR)
+    rounded = value.quantize(MONTHLY_VALUE_SCALE, rounding=ROUND_HALF_UP)
+    if rounded.copy_abs() >= MONTHLY_VALUE_LIMIT:
+        raise ValueError(MONTHLY_VALUE_RANGE_ERROR)
+    return rounded
 
 
 def _uncalculated_formula_cells(worksheet):
@@ -145,6 +174,14 @@ def parse_monitoring_excel(file, filename: str, uploaded_by: str):
         for column, limit in TEXT_LIMITS.items():
             if column in row and not pd.isna(row[column]) and len(str(row[column])) > limit:
                 errors.append(excel_issue(line, column, f"Maksimal {limit} karakter."))
+        category = None
+        raw_category = row[CATEGORY_COLUMN]
+        try:
+            category = normalize_internal_external(
+                None if pd.isna(raw_category) else str(raw_category)
+            )
+        except ValueError as exc:
+            errors.append(excel_issue(line, CATEGORY_COLUMN, str(exc)))
 
         integers = {}
         for column in INTEGER_COLUMNS:
@@ -182,11 +219,15 @@ def parse_monitoring_excel(file, filename: str, uploaded_by: str):
 
             raw = row[column]
             number = Decimal(0) if pd.isna(raw) else excel_number(raw)
-            if number is None or not -MONTHLY_VALUE_LIMIT < number < MONTHLY_VALUE_LIMIT:
+            if number is None:
                 message = "Harus berupa angka yang valid atau dibiarkan kosong."
                 errors.append(excel_issue(line, column, message))
-            else:
-                values[month] = float(number)
+                continue
+
+            try:
+                values[month] = round_monitoring_value(number)
+            except ValueError as exc:
+                errors.append(excel_issue(line, column, str(exc)))
 
         if len(errors) != issue_count:
             continue
@@ -195,7 +236,7 @@ def parse_monitoring_excel(file, filename: str, uploaded_by: str):
             "komponen": row["KOMPONEN"],
             "no": integers["NO"],
             "nama_data": row["NAMA DATA"],
-            "internal_external": row.get("INTERNAL/EXTERNAL"),
+            "internal_external": category,
             "pjk_neraca": row.get("PJK/ NERACA"),
             "penanggung_jawab": row.get("PENANGGUNG JAWAB DATA"),
             "jumlah_data": integers["JUMLAH DATA"],

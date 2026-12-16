@@ -150,3 +150,13 @@ def get_monitoring_years(db: Session):
         .all()
     )
     return [row.tahun for row in rows]
+
+
+def get_summary_by_month(db: Session, tahun: int):
+    return (
+        db.query(Monitoring.bulan)
+        .filter(Monitoring.tahun == tahun, Monitoring.bulan.between(1, 12))
+        .distinct()
+        .order_by(Monitoring.bulan)
+        .all()
+    )
