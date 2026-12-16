@@ -5,6 +5,7 @@ from sqlalchemy.orm import Session
 from app.models.comment import Comment
 from app.models.user import User
 from app.models.project_document import ProjectDocument
+from app.features.projects.access import is_project_member, require_project_access
 from app.features.projects.schema import ProjectDocumentStatus
 from app.features.comments.schema import (
     ReviewStatus,
@@ -19,7 +20,54 @@ from app.features.comments.repository import (
     update_comment,
     delete_comment,
 )
-from app.features.projects.repository import get_project_member_by_user
+
+
+def require_comment_document(
+    db: Session, document_id: str, current_user: User, *, for_update: bool = False
+):
+    query = db.query(ProjectDocument).filter_by(document_id=document_id)
+    if for_update:
+        query = query.with_for_update()
+    document = query.first()
+    if document is None:
+        raise HTTPException(status_code=404, detail="Document not found")
+    require_project_access(document.project, current_user)
+    return document
+
+
+def require_open_document(document: ProjectDocument):
+    if document.status == ProjectDocumentStatus.FINISHED.value:
+        raise HTTPException(
+            status_code=400, detail="Comment content on finished documents cannot be changed"
+        )
+
+
+def get_writable_comment(
+    db: Session, comment_id: str, current_user: User, *, review: bool = False
+) -> Comment:
+    document_id = db.query(Comment.document_id).filter_by(id=comment_id).scalar()
+    if document_id is not None:
+        # Lock the document before loading the comment to serialize writes and finishing.
+        document = require_comment_document(db, document_id, current_user, for_update=True)
+        if not review:
+            require_open_document(document)
+        comment = get_comment_by_id(db=db, comment_id=comment_id)
+        if comment is not None:
+            return comment
+    raise HTTPException(status_code=404, detail="Comment not found")
+
+
+def record_status(comment: Comment, status: str, actor: User, *, after_edit: bool = False):
+    entry = {
+        "status": status,
+        "changed_at": datetime.now(timezone.utc).isoformat(),
+        "reviewer_id": actor.id,
+        "reviewer_name": actor.name,
+    }
+    if after_edit:
+        entry["reason"] = "comment_edited"
+    comment.status = status
+    comment.status_history = [*(comment.status_history or []), entry]
 
 
 def create_comment_service(
@@ -28,23 +76,10 @@ def create_comment_service(
     current_user: User,
 ) -> Comment:
 
-    project_document = (
-        db.query(ProjectDocument)
-        .filter(ProjectDocument.document_id == payload.document_id)
-        .first()
-    )
-
-    if not project_document:
-        raise HTTPException(status_code=404, detail="Document not found")
-
-    if project_document.status == ProjectDocumentStatus.FINISHED.value:
-        raise HTTPException(
-            status_code=400, detail="Cannot add comment to finished document"
-        )
-
-    if project_document:
-        if project_document.status == ProjectDocumentStatus.NEW.value:
-            project_document.status = ProjectDocumentStatus.ON_PROGRESS.value
+    project_document = require_comment_document(db, payload.document_id, current_user, for_update=True)
+    require_open_document(project_document)
+    if project_document.status == ProjectDocumentStatus.NEW.value:
+        project_document.status = ProjectDocumentStatus.ON_PROGRESS.value
 
     comment = Comment(
         id=str(uuid4()),
@@ -77,6 +112,7 @@ def create_comment_service(
 def get_comment_by_id_service(
     db: Session,
     comment_id: str,
+    current_user: User,
 ) -> Comment:
     comment = get_comment_by_id(
         db=db,
@@ -89,13 +125,16 @@ def get_comment_by_id_service(
             detail="Comment not found",
         )
 
+    require_project_access(comment.project_document.project, current_user)
     return comment
 
 
 def get_comments_by_document_id_service(
     db: Session,
     document_id: str,
+    current_user: User,
 ) -> list[Comment]:
+    require_comment_document(db, document_id, current_user)
     return get_comments_by_document_id(
         db=db,
         document_id=document_id,
@@ -108,62 +147,17 @@ def update_comment_status_service(
     payload: CommentStatusUpdate,
     current_user: User,
 ) -> Comment:
-    comment = get_comment_by_id(
-        db=db,
-        comment_id=comment_id,
-    )
-
-    if not comment:
-        raise HTTPException(
-            status_code=http_status.HTTP_404_NOT_FOUND, detail="Comment not found"
-        )
-
-    project_document = (
-        db.query(ProjectDocument)
-        .filter(ProjectDocument.document_id == comment.document_id)
-        .first()
-    )
-
-    if not project_document:
-        raise HTTPException(
-            status_code=http_status.HTTP_404_NOT_FOUND, detail="Document not found"
-        )
-
-    # if project_document.created_by != current_user.id:
-    #     raise HTTPException(
-    #         status_code=http_status.HTTP_403_FORBIDDEN,
-    #         detail="Only document creator can change comment status",
-    #     )
-
-    project_member = get_project_member_by_user(
-        db=db,
-        project_id=project_document.project_id,
-        user_id=current_user.id,
-    )
-
-    if project_document.created_by != current_user.id and not project_member:
+    comment = get_writable_comment(db, comment_id, current_user, review=True)
+    if not is_project_member(comment.project_document.project, current_user):
         raise HTTPException(
             status_code=http_status.HTTP_403_FORBIDDEN,
-            detail="Only document creator or project members can change comment status",
+            detail="Only project members can change comment status",
         )
 
-    # Tidak ada perubahan status
-    if comment.status == payload.status.value:
+    if comment.status == payload.status:
         return comment
 
-    history = list(comment.status_history or [])
-
-    history.append(
-        {
-            "status": payload.status.value,
-            "changed_at": datetime.now(timezone.utc).isoformat(),
-            "reviewer_id": current_user.id,
-            "reviewer_name": current_user.name,
-        }
-    )
-
-    comment.status = payload.status.value
-    comment.status_history = history
+    record_status(comment, payload.status, current_user)
 
     return update_comment(
         db=db,
@@ -178,23 +172,19 @@ def update_comment_service(
     current_user: User,
 ) -> Comment:
 
-    comment = get_comment_by_id(
-        db=db,
-        comment_id=comment_id,
-    )
-
-    if not comment:
-        raise HTTPException(
-            status_code=http_status.HTTP_404_NOT_FOUND, detail="Comment not found"
-        )
-
+    comment = get_writable_comment(db, comment_id, current_user)
     if comment.created_by != current_user.id:
         raise HTTPException(
             status_code=http_status.HTTP_403_FORBIDDEN,
             detail="Only comment creator can update comment",
         )
 
+    if comment.text == payload.text:
+        return comment
+
     comment.text = payload.text
+    if comment.status == ReviewStatus.APPROVED.value:
+        record_status(comment, ReviewStatus.PENDING.value, current_user, after_edit=True)
 
     return update_comment(
         db=db,
@@ -207,16 +197,7 @@ def delete_comment_service(
     comment_id: str,
     current_user: User,
 ) -> None:
-    comment = get_comment_by_id(
-        db=db,
-        comment_id=comment_id,
-    )
-
-    if not comment:
-        raise HTTPException(
-            status_code=http_status.HTTP_404_NOT_FOUND, detail="Comment not found"
-        )
-
+    comment = get_writable_comment(db, comment_id, current_user)
     if comment.created_by != current_user.id:
         raise HTTPException(
             status_code=http_status.HTTP_403_FORBIDDEN,

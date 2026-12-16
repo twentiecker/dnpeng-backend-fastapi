@@ -1,8 +1,6 @@
 from fastapi import (
     APIRouter,
     Depends,
-    HTTPException,
-    status,
 )
 from sqlalchemy.orm import Session
 from app.models.user import User
@@ -14,9 +12,8 @@ from app.api.deps import (
 from app.features.users.service import (
     get_users_by_role,
     change_password,
-    search_users_service,
 )
-from app.features.users.schema import ChangePasswordRequest, UserMiniResponse
+from app.features.users.schema import ChangePasswordRequest
 
 router = APIRouter()
 
@@ -51,25 +48,9 @@ def get_my_profile(current_user: User = Depends(get_current_user)):
     }
 
 
-@router.get(
-    "/search",
-    response_model=list[UserMiniResponse],
-)
-def search_users_endpoint(
-    q: str,
-    db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
-):
-    return search_users_service(
-        db=db,
-        keyword=q,
-    )
-
-
-@router.get("/{role}")
+@router.get("/{role}", dependencies=[Depends(require_role("admin"))])
 def get_user(
     role: str,
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user),
 ):
     return get_users_by_role(role, db)

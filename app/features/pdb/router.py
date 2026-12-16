@@ -5,14 +5,18 @@ from fastapi import (
 )
 from sqlalchemy.orm import Session
 from typing import Optional
-from app.api.deps import get_db
+from app.api.deps import get_current_user, get_db, require_role
 from app.features.pdb.schema import PdbCreate, PdbResponse
 from app.features.pdb import service
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(get_current_user)])
 
 
-@router.post("/data", response_model=PdbResponse)
+@router.post(
+    "/data",
+    response_model=PdbResponse,
+    dependencies=[Depends(require_role("admin"))],
+)
 def create_pdb(data: PdbCreate, db: Session = Depends(get_db)):
     return service.add_pdb(
         db,

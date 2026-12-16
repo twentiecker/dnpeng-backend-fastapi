@@ -5,7 +5,7 @@ from fastapi import (
 )
 from sqlalchemy.orm import Session
 from typing import Optional
-from app.api.deps import get_db
+from app.api.deps import get_current_user, get_db, require_role
 from app.features.eksim.schema import (
     EksimCreate,
     EksimResponse,
@@ -13,10 +13,14 @@ from app.features.eksim.schema import (
 )
 from app.features.eksim import service
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(get_current_user)])
 
 
-@router.post("/data", response_model=EksimResponse)
+@router.post(
+    "/data",
+    response_model=EksimResponse,
+    dependencies=[Depends(require_role("admin"))],
+)
 def create_eksim(data: EksimCreate, db: Session = Depends(get_db)):
     return service.add_eksim(
         db,

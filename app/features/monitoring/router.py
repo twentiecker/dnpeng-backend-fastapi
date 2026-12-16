@@ -9,7 +9,7 @@ from fastapi import (
 from sqlalchemy.orm import Session
 from typing import Optional, List
 
-from app.api.deps import get_db
+from app.api.deps import get_current_user, get_db, require_role
 
 from app.features.monitoring.schema import (
     MonitoringCreate,
@@ -20,13 +20,14 @@ from app.features.monitoring.schema import (
 from app.features.monitoring import service
 
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(get_current_user)])
+require_monitoring_admin = require_role("admin")
 
 
 # =====================================
 # UPLOAD EXCEL
 # =====================================
-@router.post("/upload")
+@router.post("/upload", dependencies=[Depends(require_monitoring_admin)])
 def upload_excel(
     file: UploadFile = File(...),
     uploaded_by: str = Form(...),
@@ -62,7 +63,9 @@ def get_filter(
 # =====================================
 # CREATE
 # =====================================
-@router.post("/", response_model=MonitoringResponse)
+@router.post(
+    "/", response_model=MonitoringResponse, dependencies=[Depends(require_monitoring_admin)]
+)
 def create(payload: MonitoringCreate, db: Session = Depends(get_db)):
     return service.create_monitoring(db=db, payload=payload)
 
@@ -70,7 +73,7 @@ def create(payload: MonitoringCreate, db: Session = Depends(get_db)):
 # =====================================
 # UPSERT SINGLE
 # =====================================
-@router.post("/upsert")
+@router.post("/upsert", dependencies=[Depends(require_monitoring_admin)])
 def upsert(payload: MonitoringUpsert, db: Session = Depends(get_db)):
     return service.upsert_monitoring(db=db, payload=payload)
 
@@ -78,7 +81,7 @@ def upsert(payload: MonitoringUpsert, db: Session = Depends(get_db)):
 # =====================================
 # DELETE BY YEAR
 # =====================================
-@router.delete("/year/{tahun}")
+@router.delete("/year/{tahun}", dependencies=[Depends(require_monitoring_admin)])
 def delete_by_year(tahun: int, db: Session = Depends(get_db)):
     return service.delete_monitoring_by_year(db=db, tahun=tahun)
 

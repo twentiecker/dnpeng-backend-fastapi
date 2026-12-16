@@ -8,15 +8,16 @@ from fastapi import (
 )
 from sqlalchemy.orm import Session
 from app.models.user import User
-from app.api.deps import get_db, get_current_user
-from app.schemas.user import UserCreate
+from app.api.deps import get_db, get_current_user, require_role
+from app.db.init_db import seed_multiple_users
+from app.schemas.user import UserCreate, UserResponse
 from app.features.auth.schema import LoginResponse, RefreshRequest, LogoutRequest
 from app.features.auth.services import auth_service, token_service
 
 router = APIRouter()
 
 
-@router.post("/register")
+@router.post("/register", response_model=UserResponse)
 def register(
     user: UserCreate,
     db: Session = Depends(get_db),
@@ -29,6 +30,12 @@ def register(
     return auth_service.register_user(
         db, user.name, user.email, user.password, user.role
     )
+
+
+@router.post("/seed-users", dependencies=[Depends(require_role("admin"))])
+def seed_users():
+    seed_multiple_users()
+    return {"message": "All user account created successfully"}
 
 
 @router.post("/login", response_model=LoginResponse)
@@ -55,6 +62,6 @@ def logout(data: LogoutRequest, db: Session = Depends(get_db)):
     return auth_service.logout_user(db, data.access_token, data.refresh_token)
 
 
-@router.delete("/delete/{email}")
+@router.delete("/delete/{email}", dependencies=[Depends(require_role("admin"))])
 def delete_user(email: str, db: Session = Depends(get_db)):
     return auth_service.delete_user(db, email)

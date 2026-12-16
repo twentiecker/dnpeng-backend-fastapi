@@ -1,7 +1,5 @@
 from sqlalchemy.orm import Session
 from fastapi import HTTPException, status
-from jose import jwt
-from app.core.config import settings
 from app.core.security import hash_password, verify_password
 from app.models.user import User
 from app.repositories import user as repo
@@ -69,14 +67,7 @@ def login_user(db: Session, email: str, password: str, ip: str):
 
 
 def logout_user(db: Session, access_token: str, refresh_token: str):
-    token_service.blacklist_token(db, access_token, "access")
-    token_service.blacklist_token(db, refresh_token, "refresh")
-    payload = jwt.decode(
-        access_token,
-        settings.SECRET_KEY,
-        algorithms=[settings.ALGORITHM],
-    )
-    email = payload.get("sub")
+    email = token_service.revoke_session(db, access_token, refresh_token)
     logger.info(f"User logout: {email}")
     return {"message": "Successfully logged out"}
 

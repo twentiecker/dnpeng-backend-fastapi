@@ -5,7 +5,7 @@ from fastapi import (
 )
 from sqlalchemy.orm import Session
 from typing import Optional
-from app.api.deps import get_db
+from app.api.deps import get_current_user, get_db, require_role
 from app.features.pkrt.schema import (
     PkrtCreate,
     PkrtResponse,
@@ -13,10 +13,14 @@ from app.features.pkrt.schema import (
 )
 from app.features.pkrt import service
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(get_current_user)])
 
 
-@router.post("/data", response_model=PkrtResponse)
+@router.post(
+    "/data",
+    response_model=PkrtResponse,
+    dependencies=[Depends(require_role("admin"))],
+)
 def create_pkrt(data: PkrtCreate, db: Session = Depends(get_db)):
     return service.add_pkrt(
         db,

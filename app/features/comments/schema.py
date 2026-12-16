@@ -1,5 +1,5 @@
 from pydantic import BaseModel
-from typing import Optional
+from typing import Literal, Optional
 from datetime import datetime
 from enum import Enum
 from app.features.users.schema import UserMiniResponse
@@ -16,6 +16,7 @@ class StatusHistorySchema(BaseModel):
     status: str
     changed_at: str
     reviewer_name: str
+    reason: Literal["comment_edited"] | None = None
 
 
 class HighlightRectSchema(BaseModel):
@@ -39,7 +40,7 @@ class CommentCreate(BaseModel):
 
 
 class CommentStatusUpdate(BaseModel):
-    status: ReviewStatus
+    status: Literal["approved", "rejected", "pending"]
 
 
 class CommentUpdate(BaseModel):

@@ -5,7 +5,7 @@ from fastapi import (
 )
 from sqlalchemy.orm import Session
 from typing import Optional
-from app.api.deps import get_db
+from app.api.deps import get_current_user, get_db, require_role
 from app.features.pkp.schema import (
     PkpCreate,
     PkpResponse,
@@ -13,10 +13,14 @@ from app.features.pkp.schema import (
 )
 from app.features.pkp import service
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(get_current_user)])
 
 
-@router.post("/data", response_model=PkpResponse)
+@router.post(
+    "/data",
+    response_model=PkpResponse,
+    dependencies=[Depends(require_role("admin"))],
+)
 def create_pkp(data: PkpCreate, db: Session = Depends(get_db)):
     return service.add_pkp(
         db,

@@ -51,6 +51,10 @@ class ProjectMemberResponse(BaseModel):
         from_attributes = True
 
 
+class ProjectDocumentDetailResponse(ProjectDocumentResponse):
+    can_review: bool
+
+
 class ProjectMemberCreate(BaseModel):
     user_id: int
 

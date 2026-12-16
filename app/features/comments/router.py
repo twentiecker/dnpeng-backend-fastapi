@@ -22,7 +22,7 @@ from app.features.comments.service import (
     delete_comment_service,
 )
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(get_current_user)])
 
 
 @router.post(
@@ -45,10 +45,12 @@ def create_comment(
 def get_comments_by_document(
     document_id: str,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     return get_comments_by_document_id_service(
         db=db,
         document_id=document_id,
+        current_user=current_user,
     )
 
 
@@ -59,10 +61,12 @@ def get_comments_by_document(
 def get_comment(
     comment_id: str,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     return get_comment_by_id_service(
         db=db,
         comment_id=comment_id,
+        current_user=current_user,
     )
 
 

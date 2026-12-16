@@ -3,9 +3,9 @@ from datetime import (
     timedelta,
     timezone,
 )
-from jose import jwt
 from fastapi import HTTPException, status
 from jose import jwt, JWTError
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 from app.models.token_blacklist import TokenBlacklist
 from app.core.config import settings
@@ -67,6 +67,10 @@ def refresh_access_token(db: Session, refresh_token: str):
             status_code=status.HTTP_404_NOT_FOUND,
             detail="User not found",
         )
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN, detail="User inactive"
+        )
     blacklist_token(db, refresh_token, "refresh")
     new_access_token = create_access_token(
         {"sub": user.email, "role": user.role, "type": "access"}
@@ -83,6 +87,44 @@ def refresh_access_token(db: Session, refresh_token: str):
             "role": user.role,
         },
     }
+
+
+def revoke_session(db: Session, access_token: str, refresh_token: str):
+    entries = []
+    subjects = []
+    for token, token_type in ((access_token, "access"), (refresh_token, "refresh")):
+        try:
+            payload = jwt.decode(
+                token,
+                settings.SECRET_KEY,
+                algorithms=[settings.ALGORITHM],
+                options={"verify_exp": False},
+            )
+            if payload.get("type") != token_type or not payload.get("sub"):
+                raise JWTError("Invalid token claims")
+            expires_at = datetime.fromtimestamp(int(payload["exp"]), timezone.utc)
+        except (JWTError, KeyError, ValueError, TypeError, OverflowError, OSError):
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token"
+            ) from None
+        subjects.append(payload["sub"])
+        if expires_at >= datetime.now(timezone.utc).replace(microsecond=0):
+            entries.append({
+                "token": hash_token(token),
+                "token_type": token_type,
+                "expired_at": expires_at.astimezone().replace(tzinfo=None),
+            })
+
+    if subjects[0] != subjects[1]:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token pair"
+        )
+    if entries:
+        db.execute(insert(TokenBlacklist).values(entries).on_conflict_do_nothing(
+            index_elements=[TokenBlacklist.token]
+        ))
+        db.commit()
+    return subjects[0]
 
 
 def blacklist_token(db, token: str, token_type: str):

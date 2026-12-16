@@ -5,7 +5,6 @@ from sqlalchemy import exists
 from fastapi import (
     HTTPException,
     status,
-    UploadFile,
 )
 
 from sqlalchemy.orm import Session
@@ -15,6 +14,7 @@ from app.models.project import Project
 from app.models.project_document import ProjectDocument
 from app.models.user import User
 from app.models.project_member import ProjectMember
+from app.features.users.service import search_users_service
 
 from app.features.projects.schema import (
     ProjectCreate,
@@ -42,24 +42,40 @@ from app.features.projects.repository import (
     delete_project_member,
 )
 
+from app.features.projects.access import (
+    can_manage_project,
+    forbid_project_access,
+    is_project_member,
+    managed_project_query,
+    require_project_access,
+    require_project_category,
+    visible_project_query,
+)
+
 from app.features.projects.utils import generate_document_id, delete_file
 
 
 def build_project_response(
     project: Project,
     current_user: User,
+    *,
+    manage: bool = False,
 ):
+    member = is_project_member(project, current_user)
+    manager = can_manage_project(project, current_user)
+    documents = project.documents
+    if manage and not manager:
+        documents = [doc for doc in documents if doc.created_by == current_user.id]
+
     return {
         "id": project.id,
         "category": project.category,
         "project": project.project,
         "creator": project.creator,
         "created_at": project.created_at,
-        "documents": project.documents,
-        "members": build_project_members_response(project),
-        "is_member": any(
-            member.user_id == current_user.id for member in project.project_members
-        ),
+        "documents": documents,
+        "members": build_project_members_response(project) if member or manager else [],
+        "is_member": member,
     }
 
 
@@ -75,6 +91,23 @@ def build_project_members_response(project: Project):
     ]
 
 
+def search_project_member_candidates(
+    db: Session, project_id: str, keyword: str, current_user: User
+):
+    project = get_project_or_404(db, project_id)
+    require_project_category(current_user, project.category)
+    if project.created_by != current_user.id:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only project owner can search for members",
+        )
+
+    keyword = keyword.strip()
+    if len(keyword) < 2:
+        return []
+    return search_users_service(db, keyword)
+
+
 def add_project_member_service(
     db: Session,
     project_id: str,
@@ -88,6 +121,7 @@ def add_project_member_service(
 
     # Hanya creator project yang boleh
     # menambahkan member
+    require_project_category(current_user, project.category)
     if project.created_by != current_user.id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -137,12 +171,16 @@ def add_project_member_service(
 def get_project_members_service(
     db: Session,
     project_id: str,
+    current_user: User,
 ):
     project = get_project_or_404(
         db=db,
         project_id=project_id,
     )
 
+    require_project_access(project, current_user)
+    if not can_manage_project(project, current_user) and not is_project_member(project, current_user):
+        forbid_project_access()
     members = get_project_members(
         db=db,
         project_id=project.id,
@@ -165,6 +203,7 @@ def create_project_service(
     current_user: User,
 ):
 
+    require_project_category(current_user, payload.category)
     now = datetime.now(timezone.utc)
 
     project = Project(
@@ -205,16 +244,18 @@ def get_projects_service(
     db: Session,
     category: str,
     current_user: User,
+    *,
+    manage: bool = False,
 ):
-    projects = get_projects(
-        db=db,
-        category=category,
-    )
+    require_project_category(current_user, category)
+    query = managed_project_query(db, current_user) if manage else visible_project_query(db, current_user)
+    projects = get_projects(query, category)
 
     return [
         build_project_response(
             project=project,
             current_user=current_user,
+            manage=manage,
         )
         for project in projects
     ]
@@ -223,6 +264,7 @@ def get_projects_service(
 def get_project_document_by_id_service(
     db: Session,
     document_id: str,
+    current_user: User,
 ):
     project_document = get_project_document_by_id(
         db=db,
@@ -235,6 +277,7 @@ def get_project_document_by_id_service(
             detail="Project document not found",
         )
 
+    require_project_access(project_document.project, current_user)
     return project_document
 
 
@@ -286,21 +329,7 @@ def get_project_detail_service(
         project_id=project_id,
     )
 
-    # return project
-
-    # return {
-    #     "id": project.id,
-    #     "category": project.category,
-    #     "project": project.project,
-    #     "creator": project.creator,
-    #     "created_at": project.created_at,
-    #     "documents": project.documents,
-    #     "members": build_project_members_response(project),
-    #     "is_member": any(
-    #         member.user_id == current_user.id for member in project.project_members
-    #     ),
-    # }
-
+    require_project_access(project, current_user)
     return build_project_response(
         project=project,
         current_user=current_user,
@@ -318,6 +347,7 @@ def add_document_to_project_service(
         project_id=project_id,
     )
 
+    require_project_access(project, current_user)
     now = datetime.now(timezone.utc)
 
     documents = [
@@ -353,6 +383,7 @@ def update_project_document_status_service(
         document_id=document_id,
     )
 
+    require_project_access(document.project, current_user)
     if document.created_by != current_user.id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -402,6 +433,7 @@ def delete_project_document_service(
         document_id=document_id,
     )
 
+    require_project_access(document.project, current_user)
     if document.creator.id != current_user.id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -443,7 +475,12 @@ def update_project_service(
         project_id=project_id,
     )
 
+    require_project_category(current_user, project.category)
+    if current_user.role != "admin" and project.created_by != current_user.id:
+        forbid_project_access()
+
     if payload.category is not None:
+        require_project_category(current_user, payload.category)
         project.category = payload.category
 
     if payload.project is not None:
@@ -471,10 +508,8 @@ def delete_project_service(
         project_id=project_id,
     )
 
-    print("project.creator.id:", project.creator.id)
-    print("current_user.id:", current_user.id)
-
-    if project.creator.id != current_user.id:
+    require_project_category(current_user, project.category)
+    if current_user.role != "admin" and project.created_by != current_user.id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Only project owner can delete project",
@@ -510,9 +545,11 @@ def delete_project_service(
 
 def get_project_summary_service(
     db: Session,
+    current_user: User,
 ):
     return get_project_summary(
         db=db,
+        projects=visible_project_query(db, current_user),
     )
 
 
@@ -534,6 +571,7 @@ def finish_project_document_service(
             detail="Document not found",
         )
 
+    require_project_access(document.project, current_user)
     if document.created_by != current_user.id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
@@ -560,6 +598,7 @@ def remove_project_member_service(
     )
 
     # Hanya creator project yang boleh menghapus member
+    require_project_category(current_user, project.category)
     if project.created_by != current_user.id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,

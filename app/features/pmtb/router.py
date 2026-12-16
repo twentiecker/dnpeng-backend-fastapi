@@ -5,7 +5,7 @@ from fastapi import (
 )
 from sqlalchemy.orm import Session
 from typing import Optional
-from app.api.deps import get_db
+from app.api.deps import get_current_user, get_db, require_role
 from app.features.pmtb.schema import (
     PmtbCreate,
     PmtbResponse,
@@ -13,10 +13,14 @@ from app.features.pmtb.schema import (
 )
 from app.features.pmtb import service
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(get_current_user)])
 
 
-@router.post("/data", response_model=PmtbResponse)
+@router.post(
+    "/data",
+    response_model=PmtbResponse,
+    dependencies=[Depends(require_role("admin"))],
+)
 def create_pmtb(data: PmtbCreate, db: Session = Depends(get_db)):
     return service.add_pmtb(
         db,

@@ -1,5 +1,4 @@
-from sqlalchemy.orm import Session, joinedload
-from sqlalchemy import func
+from sqlalchemy.orm import Query, Session, joinedload
 
 from app.models.project import Project
 from app.models.project_document import ProjectDocument
@@ -56,21 +55,9 @@ def create_project_member(
 
 
 # Optimasi get_projects jika projek sudah banyak
-def get_projects(
-    db: Session,
-    category: str,
-):
-    # return (
-    #     db.query(Project)
-    #     .options(joinedload(Project.documents))
-    #     .filter(Project.category == category)
-    #     .order_by(Project.created_at.desc())
-    #     .all()
-    # )
-
+def get_projects(projects: Query, category: str):
     return (
-        db.query(Project)
-        .options(
+        projects.options(
             joinedload(Project.documents),
             joinedload(Project.project_members).joinedload(ProjectMember.user),
         )
@@ -172,37 +159,15 @@ def delete_project(
     db.commit()
 
 
-def get_project_summary(
-    db: Session,
-):
-    total_projects = db.query(func.count(Project.id)).scalar()
-
-    total_documents = db.query(func.count(ProjectDocument.id)).scalar()
-
-    new_documents = (
-        db.query(func.count(ProjectDocument.id))
-        .filter(ProjectDocument.status == "NEW")
-        .scalar()
-    )
-
-    on_progress_documents = (
-        db.query(func.count(ProjectDocument.id))
-        .filter(ProjectDocument.status == "ON PROGRESS")
-        .scalar()
-    )
-
-    finished_documents = (
-        db.query(func.count(ProjectDocument.id))
-        .filter(ProjectDocument.status == "FINISHED")
-        .scalar()
-    )
-
+def get_project_summary(db: Session, projects: Query):
+    project_ids = projects.with_entities(Project.id)
+    documents = db.query(ProjectDocument).filter(ProjectDocument.project_id.in_(project_ids))
     return {
-        "total_projects": total_projects,
-        "total_documents": total_documents,
-        "new_documents": new_documents,
-        "on_progress_documents": on_progress_documents,
-        "finished_documents": finished_documents,
+        "total_projects": projects.count(),
+        "total_documents": documents.count(),
+        "new_documents": documents.filter_by(status="NEW").count(),
+        "on_progress_documents": documents.filter_by(status="ON_PROGRESS").count(),
+        "finished_documents": documents.filter_by(status="FINISHED").count(),
     }
 
 

@@ -1,20 +1,26 @@
 from fastapi import (
     APIRouter,
     Depends,
+    File,
+    Form,
     HTTPException,
+    UploadFile,
     status,
 )
 
 from sqlalchemy.orm import Session
+from typing import Literal
 
 from app.models.user import User
+from app.models.project import Project
+from app.features.users.schema import UserMiniResponse
 from app.api.deps import get_db, get_current_user
 
 from app.features.projects.schema import (
     ProjectCreate,
     ProjectResponse,
     ProjectDocumentResponse,
-    ProjectDocumentCreate,
+    ProjectDocumentDetailResponse,
     ProjectDocumentStatusUpdate,
     MessageResponse,
     ProjectUpdate,
@@ -38,15 +44,16 @@ from app.features.projects.service import (
     get_project_members_service,
     add_project_member_service,
     remove_project_member_service,
+    search_project_member_candidates,
+    get_project_or_404,
 )
 
+from app.features.projects.access import is_project_member, require_project_access, require_project_category, visible_project_query
+from app.features.projects.utils import resolve_project_file, save_project_uploads
 from app.models.project_document import ProjectDocument
-from urllib.parse import unquote
-from app.core.config import settings
-import os
 from fastapi.responses import FileResponse
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(get_current_user)])
 
 
 @router.post(
@@ -54,16 +61,21 @@ router = APIRouter()
     response_model=ProjectResponse,
 )
 def create_project(
-    payload: ProjectCreate,
+    category: str = Form(...),
+    project: str = Form(...),
+    titles: list[str] = Form(...),
+    files: list[UploadFile] = File(...),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
 
-    return create_project_service(
-        db=db,
-        payload=payload,
-        current_user=current_user,
-    )
+    require_project_category(current_user, category)
+    with save_project_uploads(category, titles, files) as documents:
+        return create_project_service(
+            db=db,
+            payload=ProjectCreate(category=category, project=project, documents=documents),
+            current_user=current_user,
+        )
 
 
 @router.get(
@@ -72,10 +84,11 @@ def create_project(
 )
 def get_projects(
     category: str,
+    scope: Literal["browse", "manage"] = "browse",
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    return get_projects_service(db, category, current_user)
+    return get_projects_service(db, category, current_user, manage=scope == "manage")
 
 
 @router.get(
@@ -84,9 +97,11 @@ def get_projects(
 )
 def get_project_summary_endpoint(
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     return get_project_summary_service(
         db=db,
+        current_user=current_user,
     )
 
 
@@ -112,16 +127,20 @@ def get_project_detail(
 )
 def add_document_to_project(
     project_id: str,
-    payload: list[ProjectDocumentCreate],
+    titles: list[str] = Form(...),
+    files: list[UploadFile] = File(...),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    return add_document_to_project_service(
-        db=db,
-        project_id=project_id,
-        payload=payload,
-        current_user=current_user,
-    )
+    project = get_project_or_404(db, project_id)
+    require_project_access(project, current_user)
+    with save_project_uploads(project.category, titles, files) as documents:
+        return add_document_to_project_service(
+            db=db,
+            project_id=project_id,
+            payload=documents,
+            current_user=current_user,
+        )
 
 
 @router.patch(
@@ -196,48 +215,55 @@ def delete_project(
 
 @router.get(
     "/document/{document_id}",
-    response_model=ProjectDocumentResponse,
+    response_model=ProjectDocumentDetailResponse,
 )
 def get_project_document_by_id_endpoint(
     document_id: str,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
-    return get_project_document_by_id_service(
+    document = get_project_document_by_id_service(
         db=db,
         document_id=document_id,
+        current_user=current_user,
     )
+    return {
+        **ProjectDocumentResponse.model_validate(document).model_dump(),
+        "can_review": is_project_member(document.project, current_user),
+    }
 
 
-@router.get("/view/{filename}")
-def view_file(filename: str, db: Session = Depends(get_db)):
-    decoded_filename = unquote(filename)
-    file = (
-        db.query(ProjectDocument)
-        .filter(ProjectDocument.document == decoded_filename)
-        .first()
-    )
+@router.get("/view/{reference}")
+def view_file(
+    reference: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    file = db.get(ProjectDocument, reference)
+    if file is not None:
+        require_project_access(file.project, current_user)
+    else:
+        # Legacy clients used a display title instead of the document ID.
+        visible_ids = visible_project_query(db, current_user).with_entities(Project.id)
+        file = db.query(ProjectDocument).filter(
+            ProjectDocument.document == reference,
+            ProjectDocument.project_id.in_(visible_ids),
+        ).order_by(ProjectDocument.id).first()
     if not file:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="File not found"
         )
 
-    if settings.ENV == "cpanel":
-        base_path = settings.BASE_PATH_CPANEL
-        relative_path = file.file_path.replace("public/files/", "")
-    else:
-        base_path = os.getcwd()
-        relative_path = file.file_path
-
-    file_path = os.path.join(base_path, relative_path)
-    # 🔒 validasi file ada
-    if not os.path.exists(file_path):
+    file_path = resolve_project_file(file.file_path)
+    if not file_path.is_file():
         raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND, detail=f"File not found: {file_path}"
+            status_code=status.HTTP_404_NOT_FOUND, detail="File not found"
         )
 
     return FileResponse(
         path=file_path,
-        media_type="application/pdf",  # ganti sesuai tipe dokumen, misal 'application/msword' untuk .doc
+        media_type="application/pdf",
+        headers={"Cache-Control": "private, no-store", "Vary": "Origin"},
     )
 
 
@@ -264,11 +290,26 @@ def finish_project_document(
 def get_project_members(
     project_id: str,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     return get_project_members_service(
         db=db,
         project_id=project_id,
+        current_user=current_user,
     )
+
+
+@router.get(
+    "/{project_id}/members/search",
+    response_model=list[UserMiniResponse],
+)
+def search_project_members(
+    project_id: str,
+    q: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return search_project_member_candidates(db, project_id, q, current_user)
 
 
 @router.post(

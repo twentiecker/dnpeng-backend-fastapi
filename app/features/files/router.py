@@ -10,7 +10,6 @@ from fastapi import (
 )
 from sqlalchemy.orm import Session
 from fastapi.responses import FileResponse
-from urllib.parse import unquote
 from app.models.files import Files
 from app.models.user import User
 from app.features.files.schema import FileUploadResponse
@@ -19,17 +18,31 @@ from app.features.files.service import (
     get_files_by_category,
     get_recent_files,
 )
-from app.api.deps import get_db, get_current_user
+from app.api.deps import get_db, get_current_user, require_role
 from app.core.config import settings
 import os
 
-router = APIRouter()
+router = APIRouter(dependencies=[Depends(get_current_user)])
+require_files_admin = require_role("admin")
+FILE_TRANSFER_HEADERS = {"Cache-Control": "private, no-store", "Vary": "Origin"}
 
 
-@router.post("/upload", response_model=FileUploadResponse)
+def readable_category(user: User) -> str | None:
+    return "lapres" if user.role in {"lapres", "dnp"} else None
+
+
+def check_category_access(user: User, category: str):
+    allowed = readable_category(user)
+    if allowed is not None and category != allowed:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Forbidden")
+
+
+@router.post(
+    "/upload",
+    response_model=FileUploadResponse,
+    dependencies=[Depends(require_files_admin)],
+)
 def upload_file(
-    # user=Depends(get_current_user),
-    current_user: User = Depends(get_current_user),
     file: UploadFile = File(...),
     jenis_file: str = Form(...),
     tanggal_rilis: str = Form(...),
@@ -56,22 +69,34 @@ def upload_file(
 def get_files(
     category: str,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
+    check_category_access(current_user, category)
     return get_files_by_category(category, db)
 
 
 @router.get("/data/recent")
-def get_recent(limit: int = 6, db: Session = Depends(get_db)):
-    return get_recent_files(limit, db)
+def get_recent(
+    limit: int = 6,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return get_recent_files(limit, db, category=readable_category(current_user))
 
 
 @router.get("/download/{id}")
-def download_file(id: int, db: Session = Depends(get_db)):
+def download_file(
+    id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
     file = db.query(Files).filter(Files.id == id).first()
     if not file:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="File not found"
         )
+
+    check_category_access(current_user, file.jenis_file)
 
     if settings.ENV == "cpanel":
         base_path = settings.BASE_PATH_CPANEL
@@ -91,6 +116,7 @@ def download_file(id: int, db: Session = Depends(get_db)):
         path=file_path,
         filename=file.filename,
         media_type="application/octet-stream",
+        headers=FILE_TRANSFER_HEADERS,
     )
 
 
@@ -133,13 +159,23 @@ def download_file(id: int, db: Session = Depends(get_db)):
 
 
 @router.get("/view/{filename}")
-def view_file(filename: str, db: Session = Depends(get_db)):
-    decoded_filename = unquote(filename)
-    file = db.query(Files).filter(Files.filename == decoded_filename).first()
+def view_file(
+    filename: str,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    query = db.query(Files).filter(Files.filename == filename)
+    category = readable_category(current_user)
+    if category is not None:
+        # Prefer the allowed file when the same filename exists in multiple categories.
+        query = query.order_by((Files.jenis_file == category).desc().nulls_last())
+    file = query.first()
     if not file:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND, detail="File not found"
         )
+
+    check_category_access(current_user, file.jenis_file)
 
     if settings.ENV == "cpanel":
         base_path = settings.BASE_PATH_CPANEL
@@ -167,11 +203,11 @@ def view_file(filename: str, db: Session = Depends(get_db)):
     return FileResponse(
         path=file_path,
         media_type="application/pdf",  # ganti sesuai tipe dokumen, misal 'application/msword' untuk .doc
-        # headers={"Content-Disposition": f'inline; filename="{file.filename}"'},
+        headers=FILE_TRANSFER_HEADERS,
     )
 
 
-@router.delete("")
+@router.delete("", dependencies=[Depends(require_files_admin)])
 def delete_file_by_path(id: int, db: Session = Depends(get_db)):
     file = db.query(Files).filter(Files.id == id).first()
     if not file:
