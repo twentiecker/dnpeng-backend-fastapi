@@ -7,6 +7,7 @@ from fastapi import (
     status,
 )
 
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models.comment import Comment
@@ -14,7 +15,7 @@ from app.models.project import Project
 from app.models.project_document import ProjectDocument
 from app.models.user import User
 from app.models.project_member import ProjectMember
-from app.features.users.service import search_users_service
+from app.features.users.repository import search_users
 
 from app.features.projects.schema import (
     ProjectCreate,
@@ -43,6 +44,8 @@ from app.features.projects.repository import (
 )
 
 from app.features.projects.access import (
+    LAPRES_ONLY_ROLES,
+    can_access_project_category,
     can_manage_project,
     forbid_project_access,
     is_project_member,
@@ -52,7 +55,7 @@ from app.features.projects.access import (
     visible_project_query,
 )
 
-from app.features.projects.utils import generate_document_id, delete_file
+from app.features.projects.utils import generate_document_id, resolve_project_file
 
 
 def build_project_response(
@@ -105,7 +108,15 @@ def search_project_member_candidates(
     keyword = keyword.strip()
     if len(keyword) < 2:
         return []
-    return search_users_service(db, keyword)
+    filters = [
+        ~exists().where(
+            ProjectMember.project_id == project.id,
+            ProjectMember.user_id == User.id,
+        )
+    ]
+    if project.category != "lapres":
+        filters.append(User.role.notin_(LAPRES_ONLY_ROLES))
+    return search_users(db, keyword, filters=filters)
 
 
 def add_project_member_service(
@@ -136,6 +147,16 @@ def add_project_member_service(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="User not found",
         )
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Akun pengguna tidak aktif.",
+        )
+    if not can_access_project_category(user, project.category):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            detail="Pengguna tidak memiliki akses ke kategori proyek ini.",
+        )
 
     # Jangan boleh duplicate
     existing_member = get_project_member(
@@ -144,10 +165,11 @@ def add_project_member_service(
         user_id=user.id,
     )
 
+    duplicate_message = "User is already a project member"
     if existing_member:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="User is already a project member",
+            detail=duplicate_message,
         )
 
     member = ProjectMember(
@@ -155,10 +177,17 @@ def add_project_member_service(
         user_id=user.id,
     )
 
-    project_member = create_project_member(
-        db=db,
-        member=member,
-    )
+    try:
+        project_member = create_project_member(db=db, member=member)
+    except IntegrityError as exc:
+        db.rollback()
+        constraint = getattr(getattr(exc.orig, "diag", None), "constraint_name", None)
+        if constraint != "uq_project_member":
+            raise
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=duplicate_message,
+        ) from exc
 
     return {
         "id": project_member.id,
@@ -284,10 +313,13 @@ def get_project_document_by_id_service(
 def get_project_or_404(
     db: Session,
     project_id: str,
+    *,
+    for_update: bool = False,
 ):
     project = get_project_by_id(
         db=db,
         project_id=project_id,
+        for_update=for_update,
     )
 
     if not project:
@@ -454,8 +486,7 @@ def delete_project_document_service(
             },
         )
 
-    delete_file(document.file_path)
-
+    resolve_project_file(document.file_path)
     delete_project_document(
         db=db,
         document=document,
@@ -506,6 +537,7 @@ def delete_project_service(
     project = get_project_or_404(
         db=db,
         project_id=project_id,
+        for_update=True,
     )
 
     require_project_category(current_user, project.category)
@@ -527,12 +559,8 @@ def delete_project_service(
             },
         )
 
-    # ===========================
-    # Hapus seluruh file
-    # ===========================
     for document in project.documents:
-        delete_file(document.file_path)
-
+        resolve_project_file(document.file_path)
     delete_project(
         db=db,
         project=project,

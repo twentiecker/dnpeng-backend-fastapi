@@ -1,5 +1,6 @@
 from fastapi import (
     APIRouter,
+    BackgroundTasks,
     Depends,
     File,
     Form,
@@ -49,7 +50,12 @@ from app.features.projects.service import (
 )
 
 from app.features.projects.access import is_project_member, require_project_access, require_project_category, visible_project_query
-from app.features.projects.utils import resolve_project_file, save_project_uploads
+from app.features.projects.file_cleanup import run_project_file_cleanup
+from app.features.projects.utils import (
+    project_upload_error,
+    resolve_project_file,
+    save_project_uploads,
+)
 from app.models.project_document import ProjectDocument
 from fastapi.responses import FileResponse
 
@@ -69,13 +75,26 @@ def create_project(
     current_user: User = Depends(get_current_user),
 ):
 
+    category = category.strip().lower()
+    project = project.strip()
+    errors = []
+    if category not in {"brs", "lapres"}:
+        errors.append({"field": "Kategori", "message": "Pilih kategori BRS atau Lapres."})
+    if not project:
+        errors.append({"field": "Nama proyek", "message": "Nama proyek wajib diisi."})
+    if errors:
+        raise project_upload_error(errors)
+
     require_project_category(current_user, category)
     with save_project_uploads(category, titles, files) as documents:
-        return create_project_service(
+        created = create_project_service(
             db=db,
             payload=ProjectCreate(category=category, project=project, documents=documents),
             current_user=current_user,
         )
+        response = ProjectResponse.model_validate(created)
+        db.commit()
+    return response
 
 
 @router.get(
@@ -135,12 +154,15 @@ def add_document_to_project(
     project = get_project_or_404(db, project_id)
     require_project_access(project, current_user)
     with save_project_uploads(project.category, titles, files) as documents:
-        return add_document_to_project_service(
+        created = add_document_to_project_service(
             db=db,
             project_id=project_id,
             payload=documents,
             current_user=current_user,
         )
+        response = [ProjectDocumentResponse.model_validate(doc) for doc in created]
+        db.commit()
+    return response
 
 
 @router.patch(
@@ -170,17 +192,20 @@ def update_project_document_status(
 def delete_project_document(
     project_id: str,
     document_id: str,
+    background_tasks: BackgroundTasks,
     force: bool = False,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    return delete_project_document_service(
+    response = delete_project_document_service(
         db=db,
         project_id=project_id,
         document_id=document_id,
         force=force,
         current_user=current_user,
     )
+    background_tasks.add_task(run_project_file_cleanup)
+    return response
 
 
 @router.patch(
@@ -201,16 +226,19 @@ def update_project(
 @router.delete("/{project_id}")
 def delete_project(
     project_id: str,
+    background_tasks: BackgroundTasks,
     force: bool = False,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    return delete_project_service(
+    response = delete_project_service(
         db=db,
         project_id=project_id,
         force=force,
         current_user=current_user,
     )
+    background_tasks.add_task(run_project_file_cleanup)
+    return response
 
 
 @router.get(

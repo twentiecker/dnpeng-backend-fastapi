@@ -24,11 +24,14 @@ def search_users(
     db: Session,
     keyword: str,
     limit: int = 20,
+    *,
+    filters=(),
 ):
     return (
         db.query(User)
         .filter(
             User.is_active.is_(True),
+            *filters,
             or_(
                 User.name.ilike(f"%{keyword}%"),
                 User.email.ilike(f"%{keyword}%"),

@@ -5,11 +5,22 @@ from fastapi import (
 )
 from contextlib import contextmanager
 from datetime import datetime
+from itertools import zip_longest
+import logging
 from pathlib import Path
 from shutil import copyfileobj
 from uuid import uuid4
+
+from pypdf import PdfReader
+from pypdf.errors import PyPdfError
+from pypdf.generic import ArrayObject, NullObject, StreamObject
+
 from app.core.config import settings
 from app.features.projects.schema import ProjectDocumentCreate
+
+
+MAX_PROJECT_DOCUMENTS = 10
+logger = logging.getLogger(__name__)
 
 
 def generate_document_id(category: str) -> str:
@@ -39,14 +50,83 @@ def resolve_project_file(file_path: str) -> Path:
     return path
 
 
-def delete_file(file_path: str):
-    resolve_project_file(file_path).unlink(missing_ok=True)
+def project_upload_error(errors):
+    return HTTPException(
+        status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+        detail={"message": "Periksa kembali data unggahan proyek.", "errors": errors},
+    )
+
+
+def _validate_page_contents(page):
+    if "/Contents" not in page:
+        return
+
+    contents = page["/Contents"].get_object()
+    if isinstance(contents, NullObject):
+        return
+    streams = contents if isinstance(contents, ArrayObject) else (contents,)
+    if any(not isinstance(stream.get_object(), StreamObject) for stream in streams):
+        raise ValueError("Invalid PDF page content stream")
+
+    # Accessing operations forces pypdf to decode the stream and parse the instructions.
+    _ = page.get_contents().operations
+
+
+def validate_project_pdf(file: UploadFile):
+    if Path(file.filename or "").suffix.lower() != ".pdf":
+        raise ValueError("Nama file harus berakhiran .pdf.")
+
+    signature = file.file.read(5)
+    file.file.seek(0)
+    if not signature:
+        raise ValueError("File PDF kosong.")
+    if signature != b"%PDF-":
+        raise ValueError("Isi file tidak berformat PDF.")
+
+    page_number = None
+    try:
+        with PdfReader(file.file) as reader:
+            needs_password = reader.is_encrypted and not reader.decrypt("")
+            has_pages = not needs_password and bool(reader.pages)
+            if has_pages:
+                for page_number, page in enumerate(reader.pages, start=1):
+                    _validate_page_contents(page)
+    except (PyPdfError, IndexError, KeyError, TypeError, ValueError, OverflowError,
+            RecursionError, NotImplementedError) as exc:
+        if page_number is not None:
+            raise ValueError(f"Isi halaman {page_number} PDF tidak dapat dibaca.") from exc
+        raise ValueError("Struktur PDF tidak dapat dibaca. Periksa file lalu coba lagi.") from exc
+    finally:
+        file.file.seek(0)
+
+    if needs_password:
+        raise ValueError("PDF memerlukan kata sandi untuk dibuka.")
+    if not has_pages:
+        raise ValueError("PDF tidak memiliki halaman.")
 
 
 @contextmanager
 def save_project_uploads(category: str, titles: list[str], files: list[UploadFile]):
-    if not files or len(titles) != len(files) or any(not title.strip() for title in titles):
-        raise HTTPException(status_code=422, detail="Lengkapi judul dan file setiap dokumen")
+    count = max(len(titles), len(files))
+    if not 1 <= count <= MAX_PROJECT_DOCUMENTS:
+        raise project_upload_error([{
+            "message": f"Unggah 1 sampai {MAX_PROJECT_DOCUMENTS} dokumen PDF.",
+        }])
+
+    errors = []
+    for number, (title, file) in enumerate(zip_longest(titles, files), start=1):
+        location = {"document": number, "filename": file.filename if file else None}
+        if not title or not title.strip():
+            errors.append({**location, "message": "Judul dokumen wajib diisi."})
+        if file is None:
+            errors.append({**location, "message": "Pilih file PDF untuk dokumen ini."})
+            continue
+        try:
+            validate_project_pdf(file)
+        except ValueError as exc:
+            errors.append({**location, "message": str(exc)})
+    if errors:
+        raise project_upload_error(errors)
 
     root = project_file_root()
     root.mkdir(parents=True, exist_ok=True)
@@ -54,9 +134,6 @@ def save_project_uploads(category: str, titles: list[str], files: list[UploadFil
     documents = []
     try:
         for title, file in zip(titles, files):
-            if Path(file.filename or "").suffix.lower() != ".pdf" or file.file.read(5) != b"%PDF-":
-                raise HTTPException(status_code=422, detail="Dokumen harus berupa PDF")
-            file.file.seek(0)
             filename = f"{uuid4().hex}.pdf"
             path = root / filename
             with path.open("xb") as output:
@@ -70,5 +147,8 @@ def save_project_uploads(category: str, titles: list[str], files: list[UploadFil
         yield documents
     except Exception:
         for path in created:
-            path.unlink(missing_ok=True)
+            try:
+                path.unlink(missing_ok=True)
+            except OSError:
+                logger.exception("Failed to clean up project upload %s", path.name)
         raise

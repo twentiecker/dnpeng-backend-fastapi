@@ -11,11 +11,13 @@ from fastapi.middleware.gzip import GZipMiddleware
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.middleware.base import BaseHTTPMiddleware
 from contextlib import asynccontextmanager
+import asyncio
 import logging
 import time
 from app.api.v1.api import api_router
 from app.core.config import settings
 from app.core.exceptions import validation_exception_handler
+from app.features.projects.file_cleanup import poll_project_file_cleanup
 
 # from app.core.static import setup_static
 from app.db.init_db import (
@@ -62,8 +64,14 @@ async def lifespan(app: FastAPI):
     logging.info("FastAPI application starting")
     seed_superadmin()
     seed_multiple_superadmin()
-    yield
-    logging.info("FastAPI application shutting down")
+    stop_cleanup = asyncio.Event()
+    cleanup_task = asyncio.create_task(poll_project_file_cleanup(stop_cleanup))
+    try:
+        yield
+    finally:
+        stop_cleanup.set()
+        await cleanup_task
+        logging.info("FastAPI application shutting down")
 
 
 # -----------------------------

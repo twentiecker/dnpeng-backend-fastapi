@@ -12,3 +12,4 @@ from app.models.project import Project
 from app.models.project_document import ProjectDocument
 from app.models.master_wilayah import MasterWilayah
 from app.models.project_member import ProjectMember
+from app.models.project_file_deletion import ProjectFileDeletion

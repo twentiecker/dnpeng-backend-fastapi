@@ -7,8 +7,11 @@ from app.models.project_document import ProjectDocument
 from app.models.user import User
 
 
+LAPRES_ONLY_ROLES = frozenset({"lapres", "dnp"})
+
+
 def project_category(user: User) -> str | None:
-    return "lapres" if user.role in {"lapres", "dnp"} else None
+    return "lapres" if user.role in LAPRES_ONLY_ROLES else None
 
 
 def forbid_project_access():
@@ -16,9 +19,13 @@ def forbid_project_access():
 
 
 def require_project_category(user: User, category: str):
-    allowed = project_category(user)
-    if allowed is not None and category != allowed:
+    if not can_access_project_category(user, category):
         forbid_project_access()
+
+
+def can_access_project_category(user: User, category: str) -> bool:
+    allowed = project_category(user)
+    return allowed is None or category == allowed
 
 
 def require_project_access(project: Project, user: User):
