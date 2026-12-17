@@ -47,23 +47,7 @@ def login_user(db: Session, email: str, password: str, ip: str):
             detail="User inactive",
         )
     logger.info(f"User login success: {email} from {ip}")
-    access_token = token_service.create_access_token(
-        {"sub": user.email, "role": user.role, "type": "access"}
-    )
-    refresh_token = token_service.create_refresh_token(
-        {"sub": user.email, "type": "refresh"}
-    )
-    return {
-        "access_token": access_token,
-        "refresh_token": refresh_token,
-        "token_type": "bearer",
-        "user": {
-            "id": user.id,
-            "name": user.name,
-            "email": user.email,
-            "role": user.role,
-        },
-    }
+    return token_service.create_session_tokens(user)
 
 
 def logout_user(db: Session, access_token: str, refresh_token: str):

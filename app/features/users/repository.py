@@ -11,13 +11,18 @@ def update_password(
     user: User,
     hashed_password: str,
     db: Session,
-):
-    user.hashed_password = hashed_password
-
+) -> bool:
+    # A concurrent change must verify the most recent password before writing.
+    updated = (
+        db.query(User)
+        .filter(User.id == user.id, User.session_version == user.session_version)
+        .update(
+            {User.hashed_password: hashed_password, User.session_version: User.session_version + 1},
+            synchronize_session=False,
+        )
+    )
     db.commit()
-    db.refresh(user)
-
-    return user
+    return updated == 1
 
 
 def search_users(

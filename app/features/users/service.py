@@ -13,7 +13,6 @@ from app.features.users.repository import (
     search_users,
 )
 from app.features.users.schema import ChangePasswordRequest
-import re
 
 
 def get_users_by_role(role: str, db: Session):
@@ -51,45 +50,11 @@ def get_users_by_role(role: str, db: Session):
     return result
 
 
-def validate_password_strength(password: str):
-    """
-    Password minimal:
-    - 8 karakter
-    - 1 huruf besar
-    - 1 huruf kecil
-    - 1 angka
-    - 1 simbol
-    """
-
-    if len(password) < 8:
-        raise HTTPException(
-            status_code=400,
-            detail="Password minimal 8 karakter.",
-        )
-
-    if not re.search(r"[A-Z]", password):
-        raise HTTPException(
-            status_code=400,
-            detail="Password harus mengandung huruf besar.",
-        )
-
-    if not re.search(r"[a-z]", password):
-        raise HTTPException(
-            status_code=400,
-            detail="Password harus mengandung huruf kecil.",
-        )
-
-    if not re.search(r"\d", password):
-        raise HTTPException(
-            status_code=400,
-            detail="Password harus mengandung angka.",
-        )
-
-    if not re.search(r"[!@#$%^&*(),.?\":{}|<>_\-+=/\\[\]]", password):
-        raise HTTPException(
-            status_code=400,
-            detail="Password harus mengandung simbol.",
-        )
+def _password_field_error(field: str, message: str):
+    return HTTPException(
+        status_code=status.HTTP_400_BAD_REQUEST,
+        detail={"errors": [{"field": field, "message": message}]},
+    )
 
 
 def change_password(
@@ -97,45 +62,23 @@ def change_password(
     current_user: User,
     db: Session,
 ):
-    # 1. cek password lama
-    if not verify_password(
-        payload.old_password,
-        current_user.hashed_password,
-    ):
-        raise HTTPException(
-            status_code=400,
-            detail="Password lama salah.",
-        )
+    if not verify_password(payload.old_password, current_user.hashed_password):
+        raise _password_field_error("old_password", "Password lama salah.")
 
-    # 2. konfirmasi password
     if payload.new_password != payload.confirm_password:
-        raise HTTPException(
-            status_code=400,
-            detail="Konfirmasi password tidak sesuai.",
+        raise _password_field_error("confirm_password", "Konfirmasi password tidak cocok.")
+
+    if payload.new_password == payload.old_password:
+        raise _password_field_error(
+            "new_password", "Password baru tidak boleh sama dengan password lama."
         )
 
-    # 3. password baru tidak boleh sama
-    if verify_password(
-        payload.new_password,
-        current_user.hashed_password,
-    ):
-        raise HTTPException(
-            status_code=400,
-            detail="Password baru tidak boleh sama dengan password lama.",
-        )
-
-    # 4. cek strength password
-    # validate_password_strength(payload.new_password)
-
-    # 5. hash password baru
     hashed_password = hash_password(payload.new_password)
-
-    # 6. simpan
-    update_password(
-        current_user,
-        hashed_password,
-        db,
-    )
+    if not update_password(current_user, hashed_password, db):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Password sudah berubah. Silakan masuk kembali.",
+        )
 
     return {"message": "Password berhasil diperbarui."}
 

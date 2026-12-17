@@ -3,11 +3,13 @@ from datetime import (
     timedelta,
     timezone,
 )
+from uuid import uuid4
 from fastapi import HTTPException, status
 from jose import jwt, JWTError
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 from app.models.token_blacklist import TokenBlacklist
+from app.models.user import User
 from app.core.config import settings
 from app.core.security import hash_token
 from app.features.auth import repository as token_repo
@@ -18,14 +20,29 @@ def create_access_token(data: dict):
     expire = datetime.now(timezone.utc) + timedelta(
         minutes=settings.ACCESS_TOKEN_EXPIRE_MINUTES
     )
-    data.update({"exp": expire})
+    data.update({"exp": expire, "jti": uuid4().hex})
     return jwt.encode(data, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
 
 
 def create_refresh_token(data: dict):
     expire = datetime.now(timezone.utc) + timedelta(days=7)
-    data.update({"exp": expire})
+    data.update({"exp": expire, "jti": uuid4().hex})
     return jwt.encode(data, settings.SECRET_KEY, algorithm=settings.ALGORITHM)
+
+
+def create_session_tokens(user: User):
+    claims = {"sub": user.email, "session_version": user.session_version}
+    return {
+        "access_token": create_access_token({**claims, "role": user.role, "type": "access"}),
+        "refresh_token": create_refresh_token({**claims, "type": "refresh"}),
+        "token_type": "bearer",
+        "user": {
+            "id": user.id,
+            "name": user.name,
+            "email": user.email,
+            "role": user.role,
+        },
+    }
 
 
 def refresh_access_token(db: Session, refresh_token: str):
@@ -51,11 +68,6 @@ def refresh_access_token(db: Session, refresh_token: str):
             detail="Invalid or expired refresh token",
         )
     blacklisted = token_repo.get_blacklisted_token(db, hash_token(refresh_token))
-    blacklisted = (
-        db.query(TokenBlacklist)
-        .filter(TokenBlacklist.token == hash_token(refresh_token))
-        .first()
-    )
     if blacklisted:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
@@ -71,22 +83,15 @@ def refresh_access_token(db: Session, refresh_token: str):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN, detail="User inactive"
         )
+    if payload.get("session_version", 0) != user.session_version:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail="Session has expired"
+        )
+
+    # Capture the checked version before blacklisting commits and expires the ORM user.
+    tokens = create_session_tokens(user)
     blacklist_token(db, refresh_token, "refresh")
-    new_access_token = create_access_token(
-        {"sub": user.email, "role": user.role, "type": "access"}
-    )
-    new_refresh_token = create_refresh_token({"sub": user.email, "type": "refresh"})
-    return {
-        "access_token": new_access_token,
-        "refresh_token": new_refresh_token,
-        "token_type": "bearer",
-        "user": {
-            "id": user.id,
-            "name": user.name,
-            "email": user.email,
-            "role": user.role,
-        },
-    }
+    return tokens
 
 
 def revoke_session(db: Session, access_token: str, refresh_token: str):
