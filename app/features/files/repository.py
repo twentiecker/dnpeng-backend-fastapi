@@ -2,8 +2,11 @@ from sqlalchemy.orm import Session
 from app.models.files import Files
 
 
-def get_all_files(db: Session):
-    return db.query(Files).all()
+def get_all_files(db: Session, categories: frozenset[str] | None = None):
+    query = db.query(Files)
+    if categories is not None:
+        query = query.filter(Files.jenis_file.in_(categories))
+    return query.all()
 
 
 def get_files_category(category: str, db: Session):

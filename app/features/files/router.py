@@ -25,15 +25,26 @@ import os
 router = APIRouter(dependencies=[Depends(get_current_user)])
 require_files_admin = require_role("admin")
 FILE_TRANSFER_HEADERS = {"Cache-Control": "private, no-store", "Vary": "Origin"}
+LAPRES_FILE_CATEGORIES = frozenset({
+    "lapres",
+    "intl", "bca", "bri", "mandiri", "danamon", "bi",
+    "lps", "core", "indef", "pefindo", "samuel",
+    "bkpm", "djsef", "kemenko", "kemenkeu",
+    "pengeluaran", "produksi", "suplemen",
+})
 
 
-def readable_category(user: User) -> str | None:
-    return "lapres" if user.role in {"lapres", "dnp"} else None
+def readable_categories(user: User) -> frozenset[str] | None:
+    if user.role == "lapres":
+        return LAPRES_FILE_CATEGORIES
+    if user.role == "dnp":
+        return frozenset({"lapres"})
+    return None
 
 
 def check_category_access(user: User, category: str):
-    allowed = readable_category(user)
-    if allowed is not None and category != allowed:
+    allowed = readable_categories(user)
+    if allowed is not None and category not in allowed:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Forbidden")
 
 
@@ -81,7 +92,7 @@ def get_recent(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    return get_recent_files(limit, db, category=readable_category(current_user))
+    return get_recent_files(limit, db, categories=readable_categories(current_user))
 
 
 @router.get("/download/{id}")
@@ -163,12 +174,18 @@ def view_file(
     filename: str,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    file_id: int | None = None,
 ):
     query = db.query(Files).filter(Files.filename == filename)
-    category = readable_category(current_user)
-    if category is not None:
-        # Prefer the allowed file when the same filename exists in multiple categories.
-        query = query.order_by((Files.jenis_file == category).desc().nulls_last())
+    if file_id is not None:
+        query = query.filter(Files.id == file_id)
+    elif (allowed := readable_categories(current_user)) is not None:
+        # Keep filename-only previews compatible when a name appears in several categories.
+        query = query.order_by(
+            Files.jenis_file.in_(allowed).desc(),
+            (Files.jenis_file == "lapres").desc(),
+            Files.id,
+        )
     file = query.first()
     if not file:
         raise HTTPException(

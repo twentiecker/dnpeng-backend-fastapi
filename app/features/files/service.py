@@ -16,8 +16,8 @@ from app.features.files.repository import (
 from app.core.config import settings
 
 
-def get_recent_files(limit: int, db: Session, category: str | None = None):
-    files = get_all_files(db) if category is None else get_files_category(category, db)
+def get_recent_files(limit: int, db: Session, categories: frozenset[str] | None = None):
+    files = get_all_files(db, categories)
 
     enriched_files = []
 
