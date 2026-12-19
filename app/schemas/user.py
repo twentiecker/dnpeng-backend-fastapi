@@ -1,5 +1,8 @@
-from pydantic import BaseModel, EmailStr
 from enum import Enum
+
+from pydantic import BaseModel, EmailStr, field_validator
+
+from app.schemas.password import validate_new_password
 
 
 class UserRole(str, Enum):
@@ -20,6 +23,11 @@ class UserCreate(BaseModel):
     email: EmailStr
     password: str
     role: UserRole  # 🔥 wajib & tervalidasi otomatis
+
+    @field_validator("password")
+    @classmethod
+    def check_password(cls, password: str) -> str:
+        return validate_new_password(password)
 
 
 class UserResponse(BaseModel):
