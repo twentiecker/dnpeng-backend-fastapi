@@ -20,10 +20,6 @@ from app.core.exceptions import validation_exception_handler
 from app.features.projects.file_cleanup import poll_project_file_cleanup
 
 # from app.core.static import setup_static
-from app.db.init_db import (
-    seed_superadmin,
-    seed_multiple_superadmin,
-)
 
 logger = logging.getLogger(__name__)
 
@@ -62,8 +58,6 @@ class LoggingMiddleware(BaseHTTPMiddleware):
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     logging.info("FastAPI application starting")
-    seed_superadmin()
-    seed_multiple_superadmin()
     stop_cleanup = asyncio.Event()
     cleanup_task = asyncio.create_task(poll_project_file_cleanup(stop_cleanup))
     try:
