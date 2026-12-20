@@ -46,7 +46,7 @@ class Monitoring(Base):
 
     # Audit
     source_file = Column(String(255), nullable=True)
-    uploaded_by = Column(String(100), nullable=True)
+    uploaded_by = Column(Text, nullable=True)
 
     is_locked = Column(Boolean, default=False)
 

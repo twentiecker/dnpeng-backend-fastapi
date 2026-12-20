@@ -4,7 +4,6 @@ from fastapi import (
     Query,
     UploadFile,
     File,
-    Form,
     HTTPException,
 )
 from sqlalchemy.orm import Session
@@ -20,6 +19,7 @@ from app.features.monitoring.schema import (
 
 from app.features.monitoring import service
 from app.features.monitoring.utils import MonitoringExcelError
+from app.models.user import User
 
 
 router = APIRouter(dependencies=[Depends(get_current_user)])
@@ -51,14 +51,16 @@ def progress_group_columns(group_by: str = Query(...)) -> list[str]:
 # =====================================
 # UPLOAD EXCEL
 # =====================================
-@router.post("/upload", dependencies=[Depends(require_monitoring_admin)])
+@router.post("/upload")
 def upload_excel(
     file: UploadFile = File(...),
-    uploaded_by: str = Form(...),
+    current_admin: User = Depends(require_monitoring_admin),
     db: Session = Depends(get_db),
 ):
     try:
-        return service.upload_monitoring_excel(db=db, file=file, uploaded_by=uploaded_by)
+        return service.upload_monitoring_excel(
+            db=db, file=file, uploaded_by=current_admin.email
+        )
     except MonitoringExcelError as exc:
         raise HTTPException(
             status_code=exc.status_code,
