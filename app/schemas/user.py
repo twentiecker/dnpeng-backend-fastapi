@@ -15,6 +15,7 @@ class UserRole(str, Enum):
     konsolidator = "konsolidator"
     direktur = "direktur"
     dnpeng = "dnpeng"
+    dnp = "dnp"
     lapres = "lapres"
 
 
