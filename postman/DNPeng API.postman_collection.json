@@ -1,0 +1,5306 @@
+{
+	"info": {
+		"_postman_id": "6e089d8a-9e25-4b90-8fe4-401067675a40",
+		"name": "DNPeng API",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+		"_exporter_id": "15806951"
+	},
+	"item": [
+		{
+			"name": "Application",
+			"item": [
+				{
+					"name": "Root",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+									""
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								""
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Health",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+									""
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/health",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"health"
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Auth",
+			"item": [
+				{
+					"name": "Login User",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Token pair returned\", () => {",
+									"  pm.response.to.have.status(200);",
+									"  const data = pm.response.json();",
+									"  pm.expect(data.access_token).to.be.a(\"string\").and.not.empty;",
+									"  pm.expect(data.refresh_token).to.be.a(\"string\").and.not.empty;",
+									"  pm.environment.set(\"access_token\", data.access_token);",
+									"  pm.environment.set(\"refresh_token\", data.refresh_token);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "urlencoded",
+							"urlencoded": [
+								{
+									"key": "username",
+									"value": "{{login_username}}",
+									"type": "default"
+								},
+								{
+									"key": "password",
+									"value": "{{login_password}}",
+									"type": "default"
+								}
+							]
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/auth/login",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"auth",
+								"login"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Seed Users",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+									""
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"description": "Bulk seed untuk kebutuhan administrasi eksplisit. Endpoint ini tidak dijalankan dalam suite otomatis.",
+						"url": {
+							"raw": "{{base_url}}/api/v1/auth/seed-users",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"auth",
+								"seed-users"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Register User",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"exec": [
+									""
+								],
+								"type": "text/javascript",
+								"packages": {}
+							}
+						},
+						{
+							"listen": "prerequest",
+							"script": {
+								"exec": [
+									""
+								],
+								"type": "text/javascript",
+								"packages": {}
+							}
+						}
+					],
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"name\": \"{{register_name}}\",\n  \"email\": \"{{user_email}}\",\n  \"password\": \"{{register_password}}\",\n  \"role\": \"{{register_role}}\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/auth/register",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"auth",
+								"register"
+							]
+						},
+						"description": "Login sebagai admin. Isi register_role dengan role yang ingin dibuat, misalnya dnp atau lapres, dan gunakan email baru. Password minimal 5 karakter, tidak boleh hanya spasi, serta tunduk pada batas panjang backend. Respons 422 mengembalikan field yang tidak valid dalam errors."
+					},
+					"response": []
+				},
+				{
+					"name": "Refresh Token",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Token pair returned\", () => {",
+									"  pm.response.to.have.status(200);",
+									"  const data = pm.response.json();",
+									"  pm.expect(data.access_token).to.be.a(\"string\").and.not.empty;",
+									"  pm.expect(data.refresh_token).to.be.a(\"string\").and.not.empty;",
+									"  pm.environment.set(\"access_token\", data.access_token);",
+									"  pm.environment.set(\"refresh_token\", data.refresh_token);",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\r\n    \"refresh_token\": \"{{refresh_token}}\"\r\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/auth/refresh",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"auth",
+								"refresh"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Logout User",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"Logout successful\", () => {",
+									"  pm.response.to.have.status(200);",
+									"  pm.environment.unset(\"access_token\");",
+									"  pm.environment.unset(\"refresh_token\");",
+									"});"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\r\n    \"access_token\": \"{{access_token}}\",\r\n    \"refresh_token\": \"{{refresh_token}}\"\r\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/auth/logout",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"auth",
+								"logout"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Delete User by Email",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+									""
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"description": "Deletes the user. Use an isolated test database.",
+						"url": {
+							"raw": "{{base_url}}/api/v1/auth/delete/{{user_email}}",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"auth",
+								"delete",
+								"{{user_email}}"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Users",
+			"item": [
+				{
+					"name": "Get Current User",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/users/me",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"users",
+								"me"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Users by Role",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/users/{{user_role}}",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"users",
+								"{{user_role}}"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Change User Password",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "PUT",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"old_password\": \"{{old_password}}\",\n  \"new_password\": \"{{new_password}}\",\n  \"confirm_password\": \"{{new_password}}\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/users/change-password",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"users",
+								"change-password"
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Admin",
+			"item": [
+				{
+					"name": "Admin User",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/users/admin-only",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"users",
+								"admin-only"
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "PKRT",
+			"item": [
+				{
+					"name": "Add Data",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\r\n    \"kode_wilayah\": \"00\",\r\n    \"kode\": \"MX999\",\r\n    \"deskripsi\": \"Indeks Penjualan Eceran Rill Suku cadang dan aksesoris\",\r\n    \"satuan\": \"Indeks\",\r\n    \"konversi\": \"AVG\",\r\n    \"periode\": \"2018M1\",\r\n    \"nilai\": 9999999999\r\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/pkrt/data",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pkrt",
+								"data"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Data",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pkrt/data?kode_wilayah=11&kode=MWPT&periode=2026M3",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pkrt",
+								"data"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "11",
+									"description": "Required (Kode wilayah, ex: 00, 11, 1105 dsb)"
+								},
+								{
+									"key": "kode",
+									"value": "MWPT",
+									"description": "Optional (Kode data, ex: MWPT, MA101, dsb)"
+								},
+								{
+									"key": "periode",
+									"value": "2026M3",
+									"description": "Optional (Periode data, ex: 2019Q2, 2019M10, dsb)"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Data by Kode",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pkrt/kode?kode_wilayah=00&kode=QC117",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pkrt",
+								"kode"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "00",
+									"description": "Required (Kode wilayah, ex: 00, 11, 1105 dsb)"
+								},
+								{
+									"key": "kode",
+									"value": "QC117",
+									"description": "Required (Kode data, ex: MWPT, MA101, dsb)"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Data by Periode",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pkrt/periode?kode_wilayah=11&periode=2026M1",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pkrt",
+								"periode"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "11",
+									"description": "Required (Kode wilayah, ex: 00, 11, 1105 dsb)"
+								},
+								{
+									"key": "periode",
+									"value": "2026M1",
+									"description": "Required (Periode data, ex: 2019Q2, 2019M10, dsb)"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Timeseries Data by Kode",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pkrt/timeseries?kode_wilayah=11&kode=MWPA&start=2024M1&end=2025M2",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pkrt",
+								"timeseries"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "11",
+									"description": "Required (Kode wilayah, ex: 00, 11, 1105 dsb)"
+								},
+								{
+									"key": "kode",
+									"value": "MWPA",
+									"description": "Required (Kode data, ex: MWPT, MA101, dsb)"
+								},
+								{
+									"key": "start",
+									"value": "2024M1",
+									"description": "Optional (Periode data, ex: 2019Q2, 2019M10, dsb)"
+								},
+								{
+									"key": "end",
+									"value": "2025M2",
+									"description": "Optional (Periode data, ex: 2019Q2, 2019M10, dsb)"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Indikator",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pkrt/indikator?kode_wilayah=11",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pkrt",
+								"indikator"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "11"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Latest Data",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pkrt/latest?kode_wilayah=11",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pkrt",
+								"latest"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "11"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Growth Data by Kode and Type",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pkrt/growth?kode_wilayah=00&kode=QC117&type=qtoq",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pkrt",
+								"growth"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "00"
+								},
+								{
+									"key": "kode",
+									"value": "QC117"
+								},
+								{
+									"key": "type",
+									"value": "qtoq",
+									"description": "Required (Jenis data, ex: mtom, yony_m, yotd, qtoq, yony, ctoc, annual)"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Quarter Data by Kode",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pkrt/quarter?kode_wilayah=12&kode=MWPA",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pkrt",
+								"quarter"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "12"
+								},
+								{
+									"key": "kode",
+									"value": "MWPA"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Annual Data by Kode",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pkrt/annual?kode_wilayah=12&kode=MWPA",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pkrt",
+								"annual"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "12"
+								},
+								{
+									"key": "kode",
+									"value": "MWPA"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Chart Data by Kode",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pkrt/chart?kode_wilayah=11&kode=MWPA",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pkrt",
+								"chart"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "11"
+								},
+								{
+									"key": "kode",
+									"value": "MWPA"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Growth Chart Data by Kode and Type",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pkrt/growth/chart?kode_wilayah=11&kode=MWPA&type=ctoc",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pkrt",
+								"growth",
+								"chart"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "11"
+								},
+								{
+									"key": "kode",
+									"value": "MWPA"
+								},
+								{
+									"key": "type",
+									"value": "ctoc",
+									"description": "Required (Jenis data, ex: mtom, yony_m, yotd, qtoq, yony, ctoc, annual)"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Quarter Chart Data by Kode",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pkrt/quarter/chart?kode_wilayah=11&kode=MWPA",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pkrt",
+								"quarter",
+								"chart"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "11"
+								},
+								{
+									"key": "kode",
+									"value": "MWPA"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Annual Chart Data by Kode",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pkrt/annual/chart?kode_wilayah=11&kode=MWPA",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pkrt",
+								"annual",
+								"chart"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "11"
+								},
+								{
+									"key": "kode",
+									"value": "MWPA"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Aggregated Data",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pkrt/aggregated?kode_wilayah=11",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pkrt",
+								"aggregated"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "11"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "PKP",
+			"item": [
+				{
+					"name": "Add Data",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\r\n    \"kode_wilayah\": \"00\",\r\n    \"kode\": \"MX9999\",\r\n    \"deskripsi\": \"A. Daya Serap Pendapatan Negara Dan Hibah\",\r\n    \"satuan\": \"Persen\",\r\n    \"konversi\": \"SUM\",\r\n    \"periode\": \"2019M1\",\r\n    \"nilai\": 100\r\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/pkp/data",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pkp",
+								"data"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Data",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pkp/data?kode_wilayah=11&kode=QBBJ&periode=2022Q1",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pkp",
+								"data"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "11",
+									"description": "Optional (Kode wilayah, ex: 00, 11, 1105 dsb)"
+								},
+								{
+									"key": "kode",
+									"value": "QBBJ"
+								},
+								{
+									"key": "periode",
+									"value": "2022Q1",
+									"description": "Optional (Periode data, ex: 2019M1, 2019M2, dsb)"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Data by Kode",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pkp/kode?kode_wilayah=11&kode=QBBJ",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pkp",
+								"kode"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "11"
+								},
+								{
+									"key": "kode",
+									"value": "QBBJ"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Data by Periode",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pkp/periode?kode_wilayah=11&periode=2022Q1",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pkp",
+								"periode"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "11"
+								},
+								{
+									"key": "periode",
+									"value": "2022Q1"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Timeseries Data by Kode",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pkp/timeseries?kode_wilayah=11&kode=QBP&start=2024Q1&end=2025Q2",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pkp",
+								"timeseries"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "11"
+								},
+								{
+									"key": "kode",
+									"value": "QBP",
+									"description": "Required (Kode data, ex: MKP001, MKP002, dsb)"
+								},
+								{
+									"key": "start",
+									"value": "2024Q1",
+									"description": "Optional (Periode data, ex: 2019Q2, 2019M10, dsb)"
+								},
+								{
+									"key": "end",
+									"value": "2025Q2",
+									"description": "Optional (Periode data, ex: 2019Q2, 2019M10, dsb)"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Indikator",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pkp/indikator?kode_wilayah=11",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pkp",
+								"indikator"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "11"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Latest Data",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pkp/latest?kode_wilayah=11",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pkp",
+								"latest"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "11"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Growth Data by Kode and Type",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pkp/growth?kode_wilayah=11&kode=QBP&type=yony",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pkp",
+								"growth"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "11"
+								},
+								{
+									"key": "kode",
+									"value": "QBP"
+								},
+								{
+									"key": "type",
+									"value": "yony",
+									"description": "Required (Jenis data, ex: mtom, yony_m, yotd, qtoq, yony, ctoc, annual)"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Quarter Data by Kode",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pkp/quarter?kode_wilayah=00&kode=MKP001",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pkp",
+								"quarter"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "00"
+								},
+								{
+									"key": "kode",
+									"value": "MKP001",
+									"description": "Required (Kode data, ex: MKP001, MKP002, dsb)"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Annual Data by Kode",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pkp/annual?kode_wilayah=00&kode=MKP001",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pkp",
+								"annual"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "00"
+								},
+								{
+									"key": "kode",
+									"value": "MKP001",
+									"description": "Required (Kode data, ex: MKP001, MKP002, dsb)"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Chart Data by Kode",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pkp/chart?kode_wilayah=00&kode=MKP001",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pkp",
+								"chart"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "00"
+								},
+								{
+									"key": "kode",
+									"value": "MKP001",
+									"description": "Required (Kode data, ex: MKP001, MKP002, dsb)"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Growth Chart Data by Kode and Type",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pkp/growth/chart?kode_wilayah=00&kode=MKP001&type=annual",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pkp",
+								"growth",
+								"chart"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "00"
+								},
+								{
+									"key": "kode",
+									"value": "MKP001",
+									"description": "Required (Kode data, ex: MKP001, MKP002, dsb)"
+								},
+								{
+									"key": "type",
+									"value": "annual",
+									"description": "Required (Jenis data, ex: mtom, yony_m, yotd, qtoq, yony, ctoc, annual)"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Quarter Chart Data by Kode",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pkp/quarter/chart?kode_wilayah=00&kode=MKP001",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pkp",
+								"quarter",
+								"chart"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "00"
+								},
+								{
+									"key": "kode",
+									"value": "MKP001",
+									"description": "Required (Kode data, ex: MKP001, MKP002, dsb)"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Annual Chart Data by Kode",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pkp/annual/chart?kode_wilayah=00&kode=MKP001",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pkp",
+								"annual",
+								"chart"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "00"
+								},
+								{
+									"key": "kode",
+									"value": "MKP001",
+									"description": "Required (Kode data, ex: MKP001, MKP002, dsb)"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Aggregated Data",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pkp/aggregated?kode_wilayah=11",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pkp",
+								"aggregated"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "11"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "PMTB",
+			"item": [
+				{
+					"name": "Add Data",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\r\n    \"kode_wilayah\": \"00\",\r\n    \"kode\": \"QP999\",\r\n    \"deskripsi\": \"Realisasi Investasi PMDN\",\r\n    \"satuan\": \"Triliun Rupiah\",\r\n    \"konversi\": \"SUM\",\r\n    \"periode\": \"2019Q1\",\r\n    \"nilai\": 99999\r\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/pmtb/data",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pmtb",
+								"data"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Data",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pmtb/data?kode_wilayah=00&kode=QP002&periode=2019Q1",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pmtb",
+								"data"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "00"
+								},
+								{
+									"key": "kode",
+									"value": "QP002"
+								},
+								{
+									"key": "periode",
+									"value": "2019Q1",
+									"description": "Optional (Periode data, ex: 2019M1, 2019Q1, dsb)"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Data by Kode",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pmtb/kode?kode_wilayah=00&kode=QP006",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pmtb",
+								"kode"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "00"
+								},
+								{
+									"key": "kode",
+									"value": "QP006",
+									"description": "Required (Kode data, ex: QP006, MP001, dsb)"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Data by Periode",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pmtb/periode?kode_wilayah=00&periode=2019Q2",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pmtb",
+								"periode"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "00"
+								},
+								{
+									"key": "periode",
+									"value": "2019Q2",
+									"description": "Required (Periode data, ex: 2019Q2, 2019M10, dsb)"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Timeseries Data by Kode",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pmtb/timeseries?kode_wilayah=00&kode=MP001&start=2024M1&end=2025M2",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pmtb",
+								"timeseries"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "00"
+								},
+								{
+									"key": "kode",
+									"value": "MP001",
+									"description": "Required (Kode data, ex: QP006, MP001, dsb)"
+								},
+								{
+									"key": "start",
+									"value": "2024M1",
+									"description": "Optional (Periode data, ex: 2019Q2, 2019M10, dsb)"
+								},
+								{
+									"key": "end",
+									"value": "2025M2",
+									"description": "Optional (Periode data, ex: 2019Q2, 2019M10, dsb)"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Indikator",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pmtb/indikator?kode_wilayah=00",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pmtb",
+								"indikator"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "00"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Latest Data",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pmtb/latest?kode_wilayah=00",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pmtb",
+								"latest"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "00"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Growth Data by Kode and Type",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pmtb/growth?kode_wilayah=00&kode=MP001&type=annual",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pmtb",
+								"growth"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "00"
+								},
+								{
+									"key": "kode",
+									"value": "MP001",
+									"description": "Required (Kode data, ex: QP006, MP001, dsb)"
+								},
+								{
+									"key": "type",
+									"value": "annual",
+									"description": "Required (Jenis data, ex: mtom, yony_m, yotd, qtoq, yony, ctoc, annual)"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Quarter Data by Kode",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pmtb/quarter?kode_wilayah=00&kode=MP001",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pmtb",
+								"quarter"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "00"
+								},
+								{
+									"key": "kode",
+									"value": "MP001",
+									"description": "Required (Kode data, ex: QP006, MP001, dsb)"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Annual Data by Kode",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pmtb/annual?kode_wilayah=00&kode=MP001",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pmtb",
+								"annual"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "00"
+								},
+								{
+									"key": "kode",
+									"value": "MP001",
+									"description": "Required (Kode data, ex: QP006, MP001, dsb)"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Chart Data by Kode",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pmtb/chart?kode_wilayah=00&kode=MP001",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pmtb",
+								"chart"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "00"
+								},
+								{
+									"key": "kode",
+									"value": "MP001",
+									"description": "Required (Kode data, ex: QP006, MP001, dsb)"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Growth Chart Data by Kode and Type",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pmtb/growth/chart?kode_wilayah=00&kode=MP001&type=annual",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pmtb",
+								"growth",
+								"chart"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "00"
+								},
+								{
+									"key": "kode",
+									"value": "MP001",
+									"description": "Required (Kode data, ex: QP006, MP001, dsb)"
+								},
+								{
+									"key": "type",
+									"value": "annual",
+									"description": "Required (Jenis data, ex: mtom, yony_m, yotd, qtoq, yony, ctoc, annual)"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Quarter Chart Data by Kode",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pmtb/quarter/chart?kode_wilayah=00&kode=MP001",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pmtb",
+								"quarter",
+								"chart"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "00"
+								},
+								{
+									"key": "kode",
+									"value": "MP001",
+									"description": "Required (Kode data, ex: QP006, MP001, dsb)"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Annual Chart Data by Kode",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pmtb/annual/chart?kode_wilayah=00&kode=MP001",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pmtb",
+								"annual",
+								"chart"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "00"
+								},
+								{
+									"key": "kode",
+									"value": "MP001",
+									"description": "Required (Kode data, ex: QP006, MP001, dsb)"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Aggregated Data",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pmtb/aggregated?kode_wilayah=11",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pmtb",
+								"aggregated"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "11"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Eksim",
+			"item": [
+				{
+					"name": "Add Data",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\r\n    \"kode_wilayah\": \"00\",\r\n    \"kode\": \"MI99999\",\r\n    \"deskripsi\": \"Nilai Ekspor Nonmigas\",\r\n    \"satuan\": \"Juta USD\",\r\n    \"konversi\": \"SUM\",\r\n    \"periode\": \"2020M12\",\r\n    \"nilai\": 99999.9\r\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/eksim/data",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"eksim",
+								"data"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Data",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/eksim/data?kode_wilayah=00&kode=MI001&periode=2019M1",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"eksim",
+								"data"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "00"
+								},
+								{
+									"key": "kode",
+									"value": "MI001",
+									"description": "Optional (Kode data, ex: MI001, MI002, dsb)"
+								},
+								{
+									"key": "periode",
+									"value": "2019M1",
+									"description": "Optional (Periode data, ex: 2019M1, 2019M2, dsb)"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Data by Kode",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/eksim/kode?kode_wilayah=00&kode=MI001",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"eksim",
+								"kode"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "00"
+								},
+								{
+									"key": "kode",
+									"value": "MI001",
+									"description": "Required (Kode data, ex: MI001, MI002, dsb)"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Data by Periode",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/eksim/periode?kode_wilayah=00&periode=2019M1",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"eksim",
+								"periode"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "00"
+								},
+								{
+									"key": "periode",
+									"value": "2019M1",
+									"description": "Required (Periode data, ex: 2019M1, 2019M2, dsb)"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Timeseries Data by Kode",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/eksim/timeseries?kode_wilayah=00&kode=MI001&start=2024M1&end=2025M2",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"eksim",
+								"timeseries"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "00"
+								},
+								{
+									"key": "kode",
+									"value": "MI001",
+									"description": "Required (Kode data, ex: MI001, MI002, dsb)"
+								},
+								{
+									"key": "start",
+									"value": "2024M1",
+									"description": "Optional (Periode data, ex: 2019M1, 2019M2, dsb)"
+								},
+								{
+									"key": "end",
+									"value": "2025M2",
+									"description": "Optional (Periode data, ex: 2019M1, 2019M2, dsb)"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Indikator",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/eksim/indikator?kode_wilayah=00",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"eksim",
+								"indikator"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "00"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Latest Data",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/eksim/latest?kode_wilayah=00",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"eksim",
+								"latest"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "00"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Growth Data by Kode and Type",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/eksim/growth?kode_wilayah=00&kode=MI001&type=mtom",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"eksim",
+								"growth"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "00"
+								},
+								{
+									"key": "kode",
+									"value": "MI001",
+									"description": "Required (Kode data, ex: MI001, MI002, dsb)"
+								},
+								{
+									"key": "type",
+									"value": "mtom",
+									"description": "Required (Jenis data, ex: mtom, yony_m, yotd, qtoq, yony, ctoc, annual)"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Quarter Data by Kode",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/eksim/quarter?kode_wilayah=00&kode=MI001",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"eksim",
+								"quarter"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "00"
+								},
+								{
+									"key": "kode",
+									"value": "MI001",
+									"description": "Required (Kode data, ex: MI001, MI002, dsb)"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Annual Data by Kode",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/eksim/annual?kode_wilayah=00&kode=MI001",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"eksim",
+								"annual"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "00"
+								},
+								{
+									"key": "kode",
+									"value": "MI001",
+									"description": "Required (Kode data, ex: MI001, MI002, dsb)"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Chart Data by Kode",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/eksim/chart?kode_wilayah=00&kode=MI001",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"eksim",
+								"chart"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "00"
+								},
+								{
+									"key": "kode",
+									"value": "MI001",
+									"description": "Required (Kode data, ex: MI001, MI002, dsb)"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Growth Chart Data by Kode and Type",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/eksim/growth/chart?kode_wilayah=00&kode=MI001&type=annual",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"eksim",
+								"growth",
+								"chart"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "00"
+								},
+								{
+									"key": "kode",
+									"value": "MI001",
+									"description": "Required (Kode data, ex: MI001, MI002, dsb)"
+								},
+								{
+									"key": "type",
+									"value": "annual",
+									"description": "Required (Jenis data, ex: mtom, yony_m, yotd, qtoq, yony, ctoc, annual)"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Quarter Chart Data by Kode",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/eksim/quarter/chart?kode_wilayah=00&kode=MI001",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"eksim",
+								"quarter",
+								"chart"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "00"
+								},
+								{
+									"key": "kode",
+									"value": "MI001",
+									"description": "Required (Kode data, ex: MI001, MI002, dsb)"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Annual Chart Data by Kode",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/eksim/annual/chart?kode_wilayah=00&kode=MI001",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"eksim",
+								"annual",
+								"chart"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "00"
+								},
+								{
+									"key": "kode",
+									"value": "MI001",
+									"description": "Required (Kode data, ex: MI001, MI002, dsb)"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Aggregated Data",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/eksim/aggregated?kode_wilayah=00",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"eksim",
+								"aggregated"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "00"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "PDB",
+			"item": [
+				{
+					"name": "Add Data",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\r\n    \"kode_wilayah\": \"00\",\r\n    \"kode\": 50000,\r\n    \"deskripsi\": \"5. Perubahan Inventori\",\r\n    \"satuan\": \"Miliar Rupiah\",\r\n    \"konversi\": \"SUM\",\r\n    \"jenis\": \"ADHB\",\r\n    \"periode\": \"2026Q4\",\r\n    \"nilai\": 99999999\r\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/pdb/data",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pdb",
+								"data"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Data",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pdb/data?kode_wilayah=11&kode=10000&jenis=ADHK&periode=2020Q1",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pdb",
+								"data"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "11"
+								},
+								{
+									"key": "kode",
+									"value": "10000",
+									"description": "Optional (Kode data, ex: 10000, 50000, dsb)"
+								},
+								{
+									"key": "jenis",
+									"value": "ADHK",
+									"description": "Optional (Jenis data, ex: ADHB, ADHK)"
+								},
+								{
+									"key": "periode",
+									"value": "2020Q1",
+									"description": "Optional (Periode data, ex: 2019Q2, 2024Q4, dsb)"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Data by Kode",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pdb/kode?kode_wilayah=11&kode=10000&jenis=ADHB",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pdb",
+								"kode"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "11"
+								},
+								{
+									"key": "kode",
+									"value": "10000"
+								},
+								{
+									"key": "jenis",
+									"value": "ADHB",
+									"description": "Optional (Jenis data, ex: ADHB, ADHK)"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Data by Periode",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pdb/periode?kode_wilayah=11&periode=2020Q1&jenis=ADHK",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pdb",
+								"periode"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "11"
+								},
+								{
+									"key": "periode",
+									"value": "2020Q1",
+									"description": "Required (Periode data, ex: 2019Q2, 2024Q4, dsb)"
+								},
+								{
+									"key": "jenis",
+									"value": "ADHK",
+									"description": "Optional (Jenis data, ex: ADHB, ADHK)"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Timeseries Data by Kode",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pdb/timeseries?kode_wilayah=11&kode=10000&jenis=ADHB&start=2019Q1&end=2021Q2",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pdb",
+								"timeseries"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "11"
+								},
+								{
+									"key": "kode",
+									"value": "10000",
+									"description": "Required (Kode data, ex: 10000, 50000, dsb)"
+								},
+								{
+									"key": "jenis",
+									"value": "ADHB",
+									"description": "Optional (Jenis data, ex: ADHB, ADHK)"
+								},
+								{
+									"key": "start",
+									"value": "2019Q1",
+									"description": "Optional (Periode data, ex: 2019Q2, 2020Q4, dsb)"
+								},
+								{
+									"key": "end",
+									"value": "2021Q2",
+									"description": "Optional (Periode data, ex: 2019Q2, 2020Q4, dsb)"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Indikator",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pdb/indikator?kode_wilayah=11",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pdb",
+								"indikator"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "11"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Latest Data",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pdb/latest?kode_wilayah=11&jenis=ADHB",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pdb",
+								"latest"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "11"
+								},
+								{
+									"key": "jenis",
+									"value": "ADHB",
+									"description": "Optional (Jenis data, ex: ADHB, ADHK)"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Growth Data by Kode and Type",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pdb/growth?kode_wilayah=11&kode=10000&jenis=ADHK&type=yony",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pdb",
+								"growth"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "11"
+								},
+								{
+									"key": "kode",
+									"value": "10000",
+									"description": "Required (Kode data, ex: 10000, 50000, dsb)"
+								},
+								{
+									"key": "jenis",
+									"value": "ADHK",
+									"description": "Required (Jenis data, ex: ADHB, ADHK)"
+								},
+								{
+									"key": "type",
+									"value": "yony",
+									"description": "Required (Jenis data, ex: qtoq, yony, ctoc, annual)"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Annual Data by Kode",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pdb/annual?kode_wilayah=11&kode=10000&jenis=ADHK",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pdb",
+								"annual"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "11"
+								},
+								{
+									"key": "kode",
+									"value": "10000",
+									"description": "Required (Kode data, ex: 10000, 50000, dsb)"
+								},
+								{
+									"key": "jenis",
+									"value": "ADHK",
+									"description": "Required (Jenis data, ex: ADHB, ADHK)"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Chart Data by Kode",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pdb/chart?kode_wilayah=11&kode=10000&jenis=ADHK",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pdb",
+								"chart"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "11"
+								},
+								{
+									"key": "kode",
+									"value": "10000",
+									"description": "Required (Kode data, ex: 10000, 50000, dsb)"
+								},
+								{
+									"key": "jenis",
+									"value": "ADHK",
+									"description": "Required (Jenis data, ex: ADHB, ADHK)"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Growth Chart Data by Kode and Type",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pdb/growth/chart?kode_wilayah=11&kode=10000&jenis=ADHK&type=qtoq",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pdb",
+								"growth",
+								"chart"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "11"
+								},
+								{
+									"key": "kode",
+									"value": "10000",
+									"description": "Required (Kode data, ex: 10000, 50000, dsb)"
+								},
+								{
+									"key": "jenis",
+									"value": "ADHK",
+									"description": "Required (Jenis data, ex: ADHB, ADHK)"
+								},
+								{
+									"key": "type",
+									"value": "qtoq",
+									"description": "Required (Jenis data, ex: qtoq, yony, ctoc, annual)"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Annual Chart Data by Kode",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/pdb/annual/chart?kode_wilayah=11&kode=10000&jenis=ADHB",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"pdb",
+								"annual",
+								"chart"
+							],
+							"query": [
+								{
+									"key": "kode_wilayah",
+									"value": "11"
+								},
+								{
+									"key": "kode",
+									"value": "10000",
+									"description": "Required (Kode data, ex: 10000, 50000, dsb)"
+								},
+								{
+									"key": "jenis",
+									"value": "ADHB",
+									"description": "Required (Jenis data, ex: ADHB, ADHK)"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Files",
+			"item": [
+				{
+					"name": "Get Files by Category",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/files/{{file_category}}",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"files",
+								"{{file_category}}"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						},
+						"description": "Pilih file_category sesuai role yang sedang login. Lapres dapat membaca kategori Insight, pengeluaran, produksi, suplemen, dan lapres. DNP dapat membaca lapres. BRS ditolak untuk kedua role."
+					},
+					"response": []
+				},
+				{
+					"name": "Get Recent Files",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/files/data/recent?limit=6",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"files",
+								"data",
+								"recent"
+							],
+							"query": [
+								{
+									"key": "limit",
+									"value": "6",
+									"description": "Optional (Limit data bilangan bulat, ex: 3, 4, dsb)"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Upload File",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "formdata",
+							"formdata": [
+								{
+									"key": "file",
+									"type": "file",
+									"src": null
+								},
+								{
+									"key": "jenis_file",
+									"value": "bi",
+									"type": "text"
+								},
+								{
+									"key": "tanggal_rilis",
+									"value": "12022023",
+									"description": "Format tanggal harus ddmmyyyy",
+									"type": "text"
+								}
+							]
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/files/upload",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"files",
+								"upload"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Download File",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+									""
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/files/download/{{file_id}}",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"files",
+								"download",
+								"{{file_id}}"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "View File",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+									""
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/files/view/{{filename}}",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"files",
+								"view",
+								"{{filename}}"
+							],
+							"query": [
+								{
+									"key": "file_id",
+									"value": "{{file_id}}",
+									"disabled": true
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						},
+						"description": "Aktifkan query file_id dan isi ID dari daftar file agar pratinjau spesifik, terutama saat filename sama pada beberapa kategori."
+					},
+					"response": []
+				},
+				{
+					"name": "Delete File",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+									""
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/files?id={{file_id}}",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"files"
+							],
+							"query": [
+								{
+									"key": "id",
+									"value": "{{file_id}}"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Monitoring",
+			"item": [
+				{
+					"name": "Upload File",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "formdata",
+							"formdata": [
+								{
+									"key": "file",
+									"type": "file",
+									"src": null
+								}
+							]
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/monitoring/upload",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"monitoring",
+								"upload"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get All Data",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/monitoring/",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"monitoring",
+								""
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Filter Data",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/monitoring/filter?tahun=2026&bulan=1&freq=MONTHLY&komponen=PKRT",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"monitoring",
+								"filter"
+							],
+							"query": [
+								{
+									"key": "tahun",
+									"value": "2026"
+								},
+								{
+									"key": "bulan",
+									"value": "1"
+								},
+								{
+									"key": "freq",
+									"value": "MONTHLY"
+								},
+								{
+									"key": "komponen",
+									"value": "PKRT"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Add Data",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\r\n    \"komponen\": \"PKRT\",\r\n    \"no\": 1,\r\n    \"nama_data\": \"Nilai Impor menurut Golongan Penggunaan Barang\",\r\n    \"internal_external\": \"Eksternal\",\r\n    \"pjk_neraca\": \"PJK\",\r\n    \"penanggung_jawab\": \"Direktorat Statistik Distribusi\",\r\n    \"tahun\": 2026,\r\n    \"jumlah_data\": 15,\r\n    \"jumlah_datum\": 25,\r\n    \"bulan\": 1,\r\n    \"nilai\": 21,\r\n    \"freq\": \"MONTHLY\",\r\n    \"keterangan\": \"Angka sementara\",\r\n    \"source_file\": \"manual_input.json\",\r\n    \"uploaded_by\": \"rafa\"\r\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/monitoring/",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"monitoring",
+								""
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Upsert Data",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\r\n  \"komponen\": \"PKRT\",\r\n  \"no\": 1000,\r\n  \"nama_data\": \"Nilai Impor\",\r\n  \"internal_external\": \"Eksternal\",\r\n  \"pjk_neraca\": \"PJK\",\r\n  \"penanggung_jawab\": \"Distribusi\",\r\n  \"jumlah_data\": 40,\r\n  \"jumlah_datum\": 100,\r\n  \"tahun\": 2026,\r\n  \"bulan\": 2,\r\n  \"nilai\": 25000,\r\n  \"freq\": \"Quarterly\",\r\n  \"keterangan\": \"Update Februari\",\r\n  \"source_file\": \"manual.json\",\r\n  \"uploaded_by\": \"rafa\"\r\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/monitoring/upsert",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"monitoring",
+								"upsert"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Delete Data by Tahun",
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/monitoring/year/{{monitoring_delete_year}}",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"monitoring",
+								"year",
+								"{{monitoring_delete_year}}"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						},
+						"description": "Hapus seluruh baris Monitoring untuk tahun yang diisi pada variabel monitoring_delete_year."
+					},
+					"response": []
+				},
+				{
+					"name": "Get Progress",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/monitoring/progress?group_by=tahun&triwulan=2",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"monitoring",
+								"progress"
+							],
+							"query": [
+								{
+									"key": "group_by",
+									"value": "tahun",
+									"description": "Required (Group by data bisa lebih dari 1 field dengan dipisahkan tanda koma, ex: komponen; internal_external,pjk_neraca; dsb)"
+								},
+								{
+									"key": "triwulan",
+									"value": "2",
+									"description": "Optional (Triwulan data, ex: 1, 2, 3, dan 4)"
+								},
+								{
+									"key": "tahun",
+									"value": "{{tahun}}",
+									"disabled": true
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Chart Progress",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/monitoring/chart?group_by=komponen&triwulan=1",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"monitoring",
+								"chart"
+							],
+							"query": [
+								{
+									"key": "group_by",
+									"value": "komponen",
+									"description": "Required (Group by data bisa lebih dari 1 field dengan dipisahkan tanda koma, ex: komponen; internal_external,pjk_neraca; dsb)"
+								},
+								{
+									"key": "triwulan",
+									"value": "1",
+									"description": "Optional (Triwulan data, ex: 1, 2, 3, dan 4)"
+								},
+								{
+									"key": "tahun",
+									"value": "{{tahun}}",
+									"disabled": true
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Monitoring Years",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+									"if (pm.response.code === 200) {",
+									"  pm.test(\"Tahun valid, unik, dan urut naik\", () => {",
+									"    const years = pm.response.json();",
+									"    pm.expect(years).to.be.an(\"array\");",
+									"    pm.expect(years.every((year, i) => Number.isInteger(year) && year >= 1 && year <= 9999 && (i === 0 || years[i - 1] < year))).to.eql(true);",
+									"  });",
+									"}"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/monitoring/years",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"monitoring",
+								"years"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Monthly Summary",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+									"",
+									"if (pm.response.code === 200) {",
+									"  pm.test(\"Tahun dan urutan bulan valid\", () => {",
+									"    const data = pm.response.json();",
+									"    pm.expect(data.tahun).to.eql(Number(pm.variables.get(\"tahun\")));",
+									"    pm.expect(data.bulan_terisi).to.be.an(\"array\");",
+									"    pm.expect(data.bulan_terisi.every((bulan, i, daftar) => Number.isInteger(bulan) && bulan >= 1 && bulan <= 12 && (i === 0 || daftar[i - 1] < bulan))).to.eql(true);",
+									"  });",
+									"}"
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/monitoring/summary/{{tahun}}",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"monitoring",
+								"summary",
+								"{{tahun}}"
+							]
+						},
+						"description": "Daftar bulan 1–12 yang memiliki minimal satu record pada tahun tersebut, unik dan terurut. Nilai 0 dan null tetap dihitung jika bulan valid.",
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Comments",
+			"item": [
+				{
+					"name": "Add Comment",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\r\n    \"document_id\": \"aceh-001_1\",\r\n    \"page_number\": 4,\r\n    \"type\": \"highlight\",\r\n    \"x\": 9.523800724369872,\r\n    \"y\": 48.62403639430328,\r\n    \"width\": 40.7665015891788,\r\n    \"height\": 1.66292508522492,\r\n    \"text\": \"judul nya ini dibagusin\",\r\n    \"selected_text\": \"1.1 Makanan, Minuman, dan Tembakau\",\r\n    \"highlight_rects\": [\r\n        {\r\n            \"x\": 9.523800724369872,\r\n            \"y\": 48.62403639430328,\r\n            \"width\": 40.7665015891788,\r\n            \"height\": 1.6629250852249176\r\n        }\r\n    ]\r\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/comments",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"comments"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Comments by Document ID",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/comments/document/brs_20260801140249439987_d5e8",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"comments",
+								"document",
+								"brs_20260801140249439987_d5e8"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Update Status by Comment ID",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "PATCH",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\r\n    \"status\": \"pending\"\r\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/comments/1782440567419-nv41k0h/status",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"comments",
+								"1782440567419-nv41k0h",
+								"status"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Update Comment by Comment ID",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "PATCH",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\r\n    \"text\": \"coba ganti pesan dari akun lain yang bukan creator\"\r\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/comments/1780409276642-xxxxx",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"comments",
+								"1780409276642-xxxxx"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Delete Comment by Comment ID",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/comments/1780409276642-xxxxx",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"comments",
+								"1780409276642-xxxxx"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Comment by ID",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+									""
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/comments/{{comment_id}}",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"comments",
+								"{{comment_id}}"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Projects",
+			"item": [
+				{
+					"name": "Add Project",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "formdata",
+							"formdata": [
+								{
+									"key": "category",
+									"value": "brs",
+									"type": "text"
+								},
+								{
+									"key": "project",
+									"value": "Contoh proyek",
+									"type": "text"
+								},
+								{
+									"key": "titles",
+									"value": "Dokumen awal",
+									"type": "text"
+								},
+								{
+									"key": "files",
+									"type": "file",
+									"src": null
+								}
+							]
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/projects",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"projects"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Add Project Document",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "formdata",
+							"formdata": [
+								{
+									"key": "titles",
+									"value": "Dokumen tambahan",
+									"type": "text"
+								},
+								{
+									"key": "files",
+									"type": "file",
+									"src": null
+								}
+							]
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/projects/{{project_id}}/documents",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"projects",
+								"{{project_id}}",
+								"documents"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Projects by Category",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/projects?category=brs",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"projects"
+							],
+							"query": [
+								{
+									"key": "category",
+									"value": "brs"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Project Document",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/projects/document/{{project_document_id}}",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"projects",
+								"document",
+								"{{project_document_id}}"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Project Details",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/projects/{{project_id}}",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"projects",
+								"{{project_id}}"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Project Summary",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/projects/data/summary",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"projects",
+								"data",
+								"summary"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Update Status Document",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "PATCH",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\r\n    \"status\": \"FINISHED\"\r\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/projects/{{project_id}}/documents/{{project_document_id}}/status",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"projects",
+								"{{project_id}}",
+								"documents",
+								"{{project_document_id}}",
+								"status"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Update Project",
+					"request": {
+						"method": "PATCH",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\r\n    \"category\": \"Lapres\",\r\n    \"project\": \"Lapres 2026 Q1\"\r\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/projects/{{project_id}}",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"projects",
+								"{{project_id}}"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Delete Project Document",
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/projects/{{project_id}}/documents/{{project_document_id}}?force=false",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"projects",
+								"{{project_id}}",
+								"documents",
+								"{{project_document_id}}"
+							],
+							"query": [
+								{
+									"key": "force",
+									"value": "false"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Delete Project",
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/projects/{{project_id}}?force=false",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"projects",
+								"{{project_id}}"
+							],
+							"query": [
+								{
+									"key": "force",
+									"value": "false"
+								}
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Update Finished Document",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "PATCH",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/projects/document/{{project_document_reference}}/finish",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"projects",
+								"document",
+								"{{project_document_reference}}",
+								"finish"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Project Members",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/projects/{{project_id}}/members",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"projects",
+								"{{project_id}}",
+								"members"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Search Project Member Candidates",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/projects/{{project_id}}/members/search?q={{member_search_query}}",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"projects",
+								"{{project_id}}",
+								"members",
+								"search"
+							],
+							"query": [
+								{
+									"key": "q",
+									"value": "{{member_search_query}}"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Add Project Member",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n  \"user_id\": \"{{project_member_user_id}}\"\n}",
+							"options": {
+								"raw": {
+									"language": "json"
+								}
+							}
+						},
+						"url": {
+							"raw": "{{base_url}}/api/v1/projects/{{project_id}}/members",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"projects",
+								"{{project_id}}",
+								"members"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Delete Project Member",
+					"request": {
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						},
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/projects/{{project_id}}/members/{{project_member_user_id}}",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"projects",
+								"{{project_id}}",
+								"members",
+								"{{project_member_user_id}}"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "View Project File",
+					"event": [
+						{
+							"listen": "test",
+							"script": {
+								"type": "text/javascript",
+								"exec": [
+									"pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+									""
+								]
+							}
+						}
+					],
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/projects/view/{{project_document_id}}",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"projects",
+								"view",
+								"{{project_document_id}}"
+							]
+						},
+						"auth": {
+							"type": "bearer",
+							"bearer": [
+								{
+									"key": "token",
+									"value": "{{access_token}}",
+									"type": "string"
+								}
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Master Wilayah",
+			"item": [
+				{
+					"name": "Get Master Wilayah",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/master-wilayah?level=KABKOT&parent_kode=11&search=sing",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"master-wilayah"
+							],
+							"query": [
+								{
+									"key": "level",
+									"value": "KABKOT"
+								},
+								{
+									"key": "parent_kode",
+									"value": "11"
+								},
+								{
+									"key": "search",
+									"value": "sing"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Master Nasional",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/master-wilayah/nasional",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"master-wilayah",
+								"nasional"
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Master Provinsi",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/master-wilayah/provinsi?search=suma",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"master-wilayah",
+								"provinsi"
+							],
+							"query": [
+								{
+									"key": "search",
+									"value": "suma",
+									"description": "Optional (Kata apapun)"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Master Kabkot",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/master-wilayah/kabkot?parent_kode=11&search=tam",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"master-wilayah",
+								"kabkot"
+							],
+							"query": [
+								{
+									"key": "parent_kode",
+									"value": "11"
+								},
+								{
+									"key": "search",
+									"value": "tam"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Master Kecamatan",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/master-wilayah/kecamatan?parent_kode=1101&search=tam",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"master-wilayah",
+								"kecamatan"
+							],
+							"query": [
+								{
+									"key": "parent_kode",
+									"value": "1101"
+								},
+								{
+									"key": "search",
+									"value": "tam"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "Get Master Desa",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "{{base_url}}/api/v1/master-wilayah/desa?parent_kode=1101001&search=tam",
+							"host": [
+								"{{base_url}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"master-wilayah",
+								"desa"
+							],
+							"query": [
+								{
+									"key": "parent_kode",
+									"value": "1101001"
+								},
+								{
+									"key": "search",
+									"value": "tam"
+								}
+							]
+						}
+					},
+					"response": []
+				}
+			]
+		}
+	],
+	"variable": [
+		{
+			"key": "monitoring_delete_year",
+			"value": "",
+			"type": "string"
+		},
+		{
+			"key": "register_role",
+			"value": "pkrt",
+			"type": "string"
+		},
+		{
+			"key": "user_role",
+			"value": "pkrt",
+			"type": "string"
+		},
+		{
+			"key": "file_category",
+			"value": "bri",
+			"type": "string"
+		}
+	]
+}
