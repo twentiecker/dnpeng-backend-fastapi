@@ -1,4 +1,5 @@
 from app.features.master_wilayah.schema import MiniWilayahResponse
+from typing import Annotated, Any
 from pydantic import BaseModel, field_validator
 import re
 
@@ -60,5 +61,17 @@ class PdbResponse(BaseModel):
     nilai: float
     # wilayah: MiniWilayahResponse
 
-    class Config:
-        from_attributes = True
+
+class Config:
+    from_attributes = True
+
+
+class PdbUpsert(PdbCreate):
+    pass
+
+class PdbUpsertSummary(BaseModel):
+    message: str
+    inserted: int
+    updated: int
+    skipped: int
+    total_processed: int

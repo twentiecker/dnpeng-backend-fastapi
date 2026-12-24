@@ -1,3 +1,5 @@
+# Catatan: import HTTPException dan status dari fastapi di bagian atas app/services/timeseries.py
+from fastapi import HTTPException, status
 from app.services.utils import get_data_value
 
 
@@ -102,8 +104,12 @@ def monthly_to_quarterly(data):
 
     konversi = data[0].konversi
 
-    if konversi == "NaN":
-        return []
+    # Catatan: jika konversi kosong (None/'NaN') atau tidak valid, tolak dengan 400 Bad Request karena konversi triwulanan membutuhkan operasi matematika berdasarkan metode konversi
+    if konversi is None or konversi == "NaN" or konversi not in {"SUM", "AVG", "LAST"}:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Metode konversi tidak dikenali atau kosong: {konversi}",
+        )
 
     grouped = {}
 
@@ -298,8 +304,13 @@ def compute_ctoc(data):
 def compute_annual(data):
     result = []
     konversi = data[0].konversi
-    if konversi == "NaN":
-        return result  # skip semua
+
+    # Catatan: jika konversi kosong (None/'NaN') atau tidak valid, tolak dengan 400 Bad Request karena konversi triwulanan membutuhkan operasi matematika berdasarkan metode konversi
+    if konversi is None or konversi == "NaN" or konversi not in {"SUM", "AVG", "LAST"}:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Metode konversi tidak dikenali atau kosong: {konversi}",
+        )
     ctoc = compute_ctoc(data)
     shift = detect_shift(data)
     for row in ctoc:
