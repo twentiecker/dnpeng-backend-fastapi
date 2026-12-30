@@ -7,6 +7,7 @@ from app.features.pmtb import router as pmtb
 from app.features.eksim import router as eksim
 from app.features.pdb import router as pdb
 from app.features.nasional import router as nasional
+from app.features.regional import router as regional
 from app.features.files import router as files
 from app.features.monitoring import router as monitoring
 from app.features.comments import router as comments
@@ -22,6 +23,7 @@ api_router.include_router(pmtb.router, prefix="/pmtb", tags=["PMTB"])
 api_router.include_router(eksim.router, prefix="/eksim", tags=["Eksim"])
 api_router.include_router(pdb.router, prefix="/pdb", tags=["PDB"])
 api_router.include_router(nasional.router, prefix="/nasional", tags=["Nasional"])
+api_router.include_router(regional.router, prefix="/regional", tags=["Regional"])
 api_router.include_router(files.router, prefix="/files", tags=["Files"])
 api_router.include_router(monitoring.router, prefix="/monitoring", tags=["Monitoring"])
 api_router.include_router(comments.router, prefix="/comments", tags=["Comments"])
