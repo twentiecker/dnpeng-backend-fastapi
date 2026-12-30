@@ -36,6 +36,16 @@ def is_project_member(project: Project, user: User) -> bool:
     return any(member.user_id == user.id for member in project.project_members)
 
 
+def can_review_document(document: ProjectDocument, user: User) -> bool:
+    project = document.project
+    return can_access_project_category(user, project.category) and (
+        user.role == "admin"
+        or document.created_by == user.id
+        or project.created_by == user.id
+        or is_project_member(project, user)
+    )
+
+
 def can_manage_project(project: Project, user: User) -> bool:
     return user.role == "admin" or project.created_by == user.id
 

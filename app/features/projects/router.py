@@ -49,7 +49,7 @@ from app.features.projects.service import (
     get_project_or_404,
 )
 
-from app.features.projects.access import is_project_member, require_project_access, require_project_category, visible_project_query
+from app.features.projects.access import can_review_document, require_project_access, require_project_category, visible_project_query
 from app.features.projects.file_cleanup import run_project_file_cleanup
 from app.features.projects.utils import (
     project_upload_error,
@@ -257,7 +257,7 @@ def get_project_document_by_id_endpoint(
     )
     return {
         **ProjectDocumentResponse.model_validate(document).model_dump(),
-        "can_review": is_project_member(document.project, current_user),
+        "can_review": can_review_document(document, current_user),
     }
 
 

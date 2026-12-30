@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from app.models.comment import Comment
 from app.models.user import User
 from app.models.project_document import ProjectDocument
-from app.features.projects.access import is_project_member, require_project_access
+from app.features.projects.access import can_review_document, require_project_access
 from app.features.projects.schema import ProjectDocumentStatus
 from app.features.comments.schema import (
     ReviewStatus,
@@ -148,10 +148,10 @@ def update_comment_status_service(
     current_user: User,
 ) -> Comment:
     comment = get_writable_comment(db, comment_id, current_user, review=True)
-    if not is_project_member(comment.project_document.project, current_user):
+    if not can_review_document(comment.project_document, current_user):
         raise HTTPException(
             status_code=http_status.HTTP_403_FORBIDDEN,
-            detail="Only project members can change comment status",
+            detail="You do not have permission to change comment status for this document",
         )
 
     if comment.status == payload.status:
