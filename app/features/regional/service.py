@@ -47,12 +47,12 @@ def indicator_entry(calculator, rows, preview=False):
     return {"indikator": calculator.build_indicator(rows), "series": series, "growth": growth}
 
 
-def grouped_indicators(db, model, regions, codes=(), full_codes=()):
+def grouped_indicators(db, model, regions, codes=(), full_codes=None):
     filters = [model.kode_wilayah.in_(regions)]
     if codes:
         filters.append(model.kode.in_(codes))
     statement = select(model).where(*filters)
-    if full_codes:
+    if full_codes is not None:
         bounds = (
             select(model.kode_wilayah, model.kode, func.max(model.tahun).label("latest"))
             .where(*filters)
@@ -69,7 +69,7 @@ def grouped_indicators(db, model, regions, codes=(), full_codes=()):
     return grouped
 
 
-def build_overview(db, source, regions):
+def build_overview(db, source, regions, snapshot=False):
     model, calculator = SOURCES[source]
     # Preserve the first indicator encountered in the configured province order.
     first = (
@@ -89,18 +89,18 @@ def build_overview(db, source, regions):
     ) or next((first_by_region[region] for region in regions if region in first_by_region), None)
     if primary is None:
         return {"primary": None, "regions": {}}
-    grouped = grouped_indicators(db, model, regions, full_codes=(primary,))
+    grouped = grouped_indicators(db, model, regions, full_codes=() if snapshot else (primary,))
     return {
         "primary": primary,
         "regions": {
-            region: {code: indicator_entry(calculator, rows, preview=code != primary) for code, rows in entries.items()}
+            region: {code: indicator_entry(calculator, rows, preview=snapshot or code != primary) for code, rows in entries.items()}
             for region, entries in grouped.items()
         },
     }
 
 
-def overview(db, source, regions):
-    return cached(("regional-overview", source, regions), lambda: build_overview(db, source, regions))
+def overview(db, source, regions, snapshot=False):
+    return cached(("regional-overview", source, regions, snapshot), lambda: build_overview(db, source, regions, snapshot))
 
 
 def series(db, source, regions, codes):
@@ -114,13 +114,24 @@ def series(db, source, regions, codes):
     return cached(("regional-series", source, regions, codes), build)
 
 
-def build_pdb(db, regions, code, measure, aggregation, method):
+def build_pdb(db, regions, code, measure, aggregation, method, snapshot=False):
     jenis = "ADHK" if measure == "pertumbuhan" else "ADHB"
     statement = (
         select(Pdb)
         .where(Pdb.kode_wilayah.in_(regions), Pdb.kode == code, Pdb.jenis == jenis)
         .order_by(Pdb.kode_wilayah, Pdb.tahun, Pdb.period)
     )
+    if snapshot:
+        latest = (
+            select(Pdb.kode_wilayah, func.max(Pdb.tahun).label("year"))
+            .where(Pdb.kode_wilayah.in_(regions), Pdb.kode == code, Pdb.jenis == jenis, Pdb.nilai.is_not(None))
+            .group_by(Pdb.kode_wilayah)
+            .subquery()
+        )
+        statement = statement.join(latest, and_(
+            Pdb.kode_wilayah == latest.c.kode_wilayah,
+            Pdb.tahun >= latest.c.year - 2,
+        ))
     grouped = {region: [] for region in regions}
     for row in db.scalars(statement):
         grouped[row.kode_wilayah].append(row)
@@ -140,9 +151,18 @@ def build_pdb(db, regions, code, measure, aggregation, method):
             result[region] = chart_series(list(annual), list(annual.values()))
         else:
             result[region] = chart_series([row.periode for row in rows], [row.nilai for row in rows])
+    if snapshot:
+        for region, series in result.items():
+            latest_value = next(((period, value) for period, value in reversed(
+                list(zip(series["periods"], series["data"]))
+            ) if value is not None), None)
+            result[region] = (
+                {"periods": [latest_value[0]], "data": [latest_value[1]]}
+                if latest_value else {"periods": [], "data": []}
+            )
     return {"regions": result}
 
 
-def pdb_series(db, regions, code, measure, aggregation, method):
-    key = ("regional-pdb", regions, code, measure, aggregation, method)
-    return cached(key, lambda: build_pdb(db, regions, code, measure, aggregation, method))
+def pdb_series(db, regions, code, measure, aggregation, method, snapshot=False):
+    key = ("regional-pdb", regions, code, measure, aggregation, method, snapshot)
+    return cached(key, lambda: build_pdb(db, regions, code, measure, aggregation, method, snapshot))

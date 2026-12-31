@@ -14,9 +14,10 @@ Source = Literal["pkrt", "pkp", "pmtb"]
 def regional_overview(
     source: Source,
     wilayah: list[str] = Query(min_length=1, max_length=38),
+    snapshot: bool = False,
     db: Session = Depends(get_db),
 ):
-    return service.overview(db, source, tuple(dict.fromkeys(wilayah)))
+    return service.overview(db, source, tuple(dict.fromkeys(wilayah)), snapshot)
 
 
 @router.get("/{source}/series")
@@ -37,8 +38,9 @@ def regional_pdb(
     measure: Literal["nilai", "pertumbuhan"] = "nilai",
     aggregation: Literal["quarterly", "yearly"] = "quarterly",
     method: Literal["qtoq", "yony", "ctoc", "annual"] = "qtoq",
+    snapshot: bool = False,
     db: Session = Depends(get_db),
 ):
     if kode // 10000 != {"pkrt": 1, "pkp": 3, "pmtb": 4}[source]:
         raise HTTPException(422, "Kode PDB tidak cocok dengan sumber Regional")
-    return service.pdb_series(db, tuple(sorted(set(wilayah))), kode, measure, aggregation, method)
+    return service.pdb_series(db, tuple(sorted(set(wilayah))), kode, measure, aggregation, method, snapshot)
